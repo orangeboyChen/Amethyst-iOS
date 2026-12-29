@@ -11,9 +11,14 @@ enum LoginError: LocalizedError {
     }
 }
 
-private let consumer = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
-private let scope = "XboxLive.signin offline_access"
-private let redirect = "dev.local.sablegame://auth"
+// Match the public Minecraft OAuth configuration used by the Amethyst launcher
+// (Natives/AccountListViewController.m and authenticator/MicrosoftAuthenticator.m).
+private let clientID = "00000000402b5328"
+private let authorizeURL = "https://login.live.com/oauth20_authorize.srf"
+private let tokenURL = "https://login.live.com/oauth20_token.srf"
+private let scope = "service::user.auth.xboxlive.com::MBI_SSL"
+private let redirect = "https://login.live.com/oauth20_desktop.srf"
+private let callbackScheme = "ms-xal-" + clientID
 
 private func form(_ items: [String: String]) -> String {
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -79,9 +84,9 @@ final class MicrosoftLogin: NSObject, ASWebAuthenticationPresentationContextProv
     private let store: RefreshStore
     private let network = URLSession(configuration: .ephemeral, delegate: RejectRedirects(), delegateQueue: nil)
 
-    init(window: UIWindow, client: String) {
+    init(window: UIWindow) {
         self.window = window
-        self.store = RefreshStore(client: client)
+        self.store = RefreshStore(client: clientID)
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
@@ -90,12 +95,13 @@ final class MicrosoftLogin: NSObject, ASWebAuthenticationPresentationContextProv
         let state = UUID().uuidString
         let verifier = base64url(Data((0..<32).map { _ in UInt8.random(in: 0...255) }))
         let challenge = base64url(Data(SHA256.hash(data: Data(verifier.utf8))))
-        let query = form(["client_id": store.client, "response_type": "code", "redirect_uri": redirect,
+        let query = form(["client_id": store.client, "response_type": "code", "redirect_url": redirect,
                           "scope": scope, "state": state, "code_challenge": challenge,
                           "code_challenge_method": "S256", "prompt": "select_account"])
-        guard let url = URL(string: consumer + "/authorize?" + query) else { throw URLError(.badURL) }
+        guard let url = URL(string: authorizeURL + "?" + query) else { throw URLError(.badURL) }
+        defer { session = nil }
         let callback: URL = try await withCheckedThrowingContinuation { continuation in
-            let browser = ASWebAuthenticationSession(url: url, callbackURLScheme: "dev.local.sablegame") {
+            let browser = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) {
                 url, error in
                 if let url { continuation.resume(returning: url) }
                 else { continuation.resume(throwing: error ?? URLError(.cancelled)) }
@@ -105,16 +111,15 @@ final class MicrosoftLogin: NSObject, ASWebAuthenticationPresentationContextProv
             session = browser
             if !browser.start() { continuation.resume(throwing: LoginError.message("无法打开系统登录页面。")) }
         }
-        session = nil
         guard let parts = URLComponents(url: callback, resolvingAgainstBaseURL: false),
-              parts.scheme == "dev.local.sablegame", parts.host == "auth",
-              parts.path.isEmpty, let items = parts.queryItems,
+              parts.scheme == callbackScheme, parts.host == "auth",
+              (parts.path.isEmpty || parts.path == "/"), let items = parts.queryItems,
               items.filter({ $0.name == "state" }).map(\.value) == [state],
               let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
             throw LoginError.message("微软授权已取消或回调参数无效。")
         }
         return ["grant_type": "authorization_code", "code": code,
-                "redirect_uri": redirect, "code_verifier": verifier]
+                "redirect_url": redirect, "code_verifier": verifier]
     }
 
     private func request(_ endpoint: String, _ stage: String, json: [String: Any]? = nil,
@@ -156,13 +161,13 @@ final class MicrosoftLogin: NSObject, ASWebAuthenticationPresentationContextProv
         }
         fields["client_id"] = store.client
         fields["scope"] = scope
-        let msa = try await request(consumer + "/token", "Microsoft", fields: fields)
+        let msa = try await request(tokenURL, "Microsoft", fields: fields)
         guard let access = msa["access_token"] as? String, !access.isEmpty else {
             throw LoginError.message("Microsoft 未返回有效会话。")
         }
         if let refresh = msa["refresh_token"] as? String, !refresh.isEmpty { try store.save(refresh) }
         let xbox = try await request("https://user.auth.xboxlive.com/user/authenticate", "Xbox Live", json: [
-            "Properties": ["AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": "d=" + access],
+            "Properties": ["AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": access],
             "RelyingParty": "http://auth.xboxlive.com", "TokenType": "JWT"
         ])
         guard let ticket = xbox["Token"] as? String, !ticket.isEmpty else { throw LoginError.message("Xbox 登录失败。") }

@@ -48,7 +48,7 @@ cat > "$out/Info.plist" <<'PLIST'
 <key>NSLocalNetworkUsageDescription</key><string>连接你指定的局域网 Minecraft 服务器。</string>
 <key>CFBundleIdentifier</key><string>dev.local.SableGame</string>
 <key>CFBundleURLTypes</key><array><dict>
-<key>CFBundleURLSchemes</key><array><string>dev.local.sablegame</string></array>
+<key>CFBundleURLSchemes</key><array><string>ms-xal-00000000402b5328</string></array>
 </dict></array>
 <key>CFBundleExecutable</key><string>SableGame</string>
 <key>CFBundleName</key><string>SableGame</string>
@@ -88,10 +88,6 @@ info['CFBundleVersion'] = os.environ.get('BUILD_NUMBER') or info['CFBundleVersio
 info['CFBundleShortVersionString'] = os.environ.get('VERSION_NUMBER') or info['CFBundleShortVersionString']
 target.write_bytes(plistlib.dumps(info))
 PYINFO
-fi
-if [ -n "${SABLE_MS_CLIENT_ID:-}" ]; then
-    [[ "$SABLE_MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo 'Expected a public client UUID' >&2; exit 2; }
-    /usr/libexec/PlistBuddy -c "Add :MicrosoftClientID string $SABLE_MS_CLIENT_ID" "$out/Info.plist"
 fi
 codesign --force --deep -s - "$out"
 echo "$out"

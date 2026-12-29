@@ -51,7 +51,6 @@ jobs:
       EXTERNAL_TESTING_GROUP: ${{ inputs.external_testing_group }}
       CHANGELOG: ${{ inputs.changelog }}
       APP_IDENTIFIER: ${{ vars.APP_IDENTIFIER }}
-      SABLE_MS_CLIENT_ID: ${{ vars.SABLE_MS_CLIENT_ID }}
       AMETHYST_APP: ${{ vars.AMETHYST_APP }}
       FASTLANE_SKIP_UPDATE_CHECK: "1"
       FASTLANE_OPT_OUT_USAGE: "1"
@@ -67,7 +66,6 @@ jobs:
           test -f "$IOS_PROFILE_PATH"
           test -n "$IOS_SIGNING_IDENTITY"
           test -n "$APP_IDENTIFIER"
-          test -n "$SABLE_MS_CLIENT_ID"
           bundle install
         env:
           IOS_PROFILE_PATH: ${{ vars.IOS_PROFILE_PATH }}

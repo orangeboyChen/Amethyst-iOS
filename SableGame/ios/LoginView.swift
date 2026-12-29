@@ -9,13 +9,8 @@ final class LoginView: UIViewController {
     private let defaultsKey = "userServer.v1"
     private let settings = UIButton(configuration: .plain())
     private let defaults = UserDefaults.standard
-    private let packagedID = Bundle.main.object(forInfoDictionaryKey: "MicrosoftClientID") as? String ?? ""
     private var auth: MicrosoftLogin?
     private var startGame: (([String: String], String) -> Void)?
-
-    private var client: String {
-        packagedID.isEmpty ? defaults.string(forKey: "publicClientID") ?? "" : packagedID
-    }
 
     @objc init(start: @escaping ([String: String], String) -> Void) {
         self.startGame = start
@@ -63,9 +58,9 @@ final class LoginView: UIViewController {
         play.translatesAutoresizingMaskIntoConstraints = false
         play.addAction(UIAction { [weak self] _ in self?.signIn() }, for: .touchUpInside)
         settings.setImage(UIImage(systemName: "gearshape"), for: .normal)
-        settings.accessibilityLabel = "设置"
+        settings.accessibilityLabel = "退出登录"
         settings.translatesAutoresizingMaskIntoConstraints = false
-        settings.addAction(UIAction { [weak self] _ in self?.configure() }, for: .touchUpInside)
+        settings.addAction(UIAction { [weak self] _ in self?.signOut() }, for: .touchUpInside)
         view.addSubview(play)
         view.addSubview(settings)
         NSLayoutConstraint.activate([
@@ -91,8 +86,8 @@ final class LoginView: UIViewController {
     }
 
     private func bindAccount() {
-        if let window = view.window, UUID(uuidString: client) != nil {
-            auth = MicrosoftLogin(window: window, client: client)
+        if let window = view.window {
+            auth = MicrosoftLogin(window: window)
         }
         updateButton()
     }
@@ -113,7 +108,7 @@ final class LoginView: UIViewController {
             play.contentHorizontalAlignment = .fill
             play.contentVerticalAlignment = .fill
         }
-        settings.isHidden = !signedIn && UUID(uuidString: client) != nil
+        settings.isHidden = !signedIn
     }
 
     private func message(_ text: String) {
@@ -122,37 +117,17 @@ final class LoginView: UIViewController {
         present(alert, animated: true)
     }
 
-    private func configure() {
-        let alert = UIAlertController(title: "设置", message: nil, preferredStyle: .alert)
-        let needsClient = UUID(uuidString: client) == nil
-        if needsClient {
-            alert.addTextField { field in
-                field.placeholder = "Microsoft 应用 ID"
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-            }
-        }
-        if auth?.hasSession == true {
-            alert.addAction(UIAlertAction(title: "退出登录", style: .destructive) { [weak self] _ in
-                do {
-                    try self?.auth?.logout()
-                    self?.updateButton()
-                } catch { self?.message(error.localizedDescription) }
-            })
-        }
-        let save = UIAlertAction(title: "保存", style: .default) { [weak self, weak alert] _ in
+    private func signOut() {
+        let sheet = UIAlertController(title: "退出登录？", message: nil, preferredStyle: .alert)
+        sheet.addAction(UIAlertAction(title: "退出登录", style: .destructive) { [weak self] _ in
             guard let self else { return }
-            if needsClient {
-                let id = (alert?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                guard UUID(uuidString: id) != nil else { message("应用 ID 无效"); return }
-                defaults.set(id, forKey: "publicClientID")
-                bindAccount()
-            }
-
-        }
-        alert.addAction(save)
-        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
-        present(alert, animated: true)
+            do {
+                try auth?.logout()
+                updateButton()
+            } catch { message(error.localizedDescription) }
+        })
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        present(sheet, animated: true)
     }
 
     static func validServer(_ host: String) -> Bool {
@@ -174,7 +149,7 @@ final class LoginView: UIViewController {
         view.endEditing(true)
         defaults.set(address, forKey: defaultsKey)
         server.text = address
-        guard let auth else { configure(); return }
+        guard let auth else { message("请重试登录"); return }
         server.isEnabled = false
         settings.isEnabled = false
         play.isEnabled = false

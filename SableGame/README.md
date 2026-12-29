@@ -16,11 +16,11 @@ bash build-iphone.sh /path/to/Payload/AngelAuraAmethyst.app
 
 The output is build/SableGame-iphoneos.ipa, an arm64 archive with an ad hoc signature. Use a compatible development profile to sign the executable and embedded libraries before installation. The tested nightly includes ANGLE targeting iOS 26.5. The JVM currently uses interpreter mode and a 4 GiB maximum heap. Simulator success does not verify iOS memory limits, executable memory availability, native library loading or physical device gameplay.
 
-## Microsoft sign-in
+## Minecraft sign-in
 
-Use an approved Microsoft public mobile application with personal account support, Minecraft Services access and redirect URI `dev.local.sablegame://auth`. Set SABLE_MS_CLIENT_ID to the public application UUID at build time. Never provide a client secret. If the build has no ID, Settings accepts a public UUID once. The server field starts empty. Only a valid address submitted on this device is saved. Clearing it removes the saved value. Builds do not embed a default endpoint.
+Enter a server and select the [official Microsoft sign-in button](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps). A new install has no preset server. Only addresses explicitly submitted on this device are saved.
 
-The sign-in control uses the [official Microsoft sign-in assets](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps) for light and dark appearances. The gear provides account settings. The first sign-in uses the system browser and PKCE. On subsequent launches, Play exchanges the device-only Keychain refresh credential for a new game session and starts multiplayer directly. Transient network failures leave the stored session intact. A revoked grant requires a fresh login. Access tokens reach the JVM in memory only. Use trusted mods.
+The standalone target uses the same Minecraft public OAuth parameters and browser callback as Amethyst's account picker. The player signs into Microsoft in the system browser. The app validates state and uses PKCE, exchanges the session for Xbox, XSTS and Minecraft tokens, and checks the Java profile before launch. Refresh credentials stay in the device-only Keychain. Sign out from the gear after logging in. No application registration prompt or client secret is used.
 
 ## Simulator regression
 
@@ -37,7 +37,7 @@ On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAu
 Run all commands in SableGame. The workflow is local to this fork. It does not dispatch remote builds, sync signing files from a separate Git repository or upload the private game IPA to GitHub.
 
 1. Prepare an isolated Apple Silicon macOS runner with labels self-hosted, macOS, ARM64, sablegame. Install Xcode, JDK 21, Ruby 4, Bundler and the private runtime and game inputs above. Do not put the signing runner on untrusted pull request jobs. The checks workflow uses GitHub-hosted macOS.
-2. Configure the testflight environment in this repository. Set variables AMETHYST_APP (absolute path to an original device app), APP_IDENTIFIER, SABLE_MS_CLIENT_ID, IOS_PROFILE_PATH (absolute path to an App Store profile) and IOS_SIGNING_IDENTITY (installed Apple Distribution identity). Install the identity in the runner's unlocked signing keychain. Store ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_BASE64 (base64 .p8 contents) as environment secrets. Use an app-specific API key where possible. Limit deployment to reviewed main commits.
+2. Configure the testflight environment in this repository. Set variables AMETHYST_APP (absolute path to an original device app), APP_IDENTIFIER, IOS_PROFILE_PATH (absolute path to an App Store profile) and IOS_SIGNING_IDENTITY (installed Apple Distribution identity). Install the identity in the runner's unlocked signing keychain. Store ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_BASE64 (base64 .p8 contents) as environment secrets. Use an app-specific API key where possible. Limit deployment to reviewed main commits.
 3. Create the App Store Connect record and any external testing group before the first upload. Only distribute content you are authorized to distribute. The JVM, native libraries and modified game content need separate validation against Apple's distribution requirements.
 4. Once the workflow lands on main, open Actions → SableGame TestFlight → Run workflow. Set version_number and optionally build_number. Leaving the build blank selects the latest TestFlight number for that version plus one. The first build is 1. Internal uploads use the app's automatic internal groups. Public testing requires an existing external group and What to Test text and requests beta review. Release notes appear in the workflow summary.
 
