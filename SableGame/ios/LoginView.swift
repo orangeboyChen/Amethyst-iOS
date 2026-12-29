@@ -4,32 +4,62 @@ import AuthenticationServices
 @MainActor
 @objc(SableLogin)
 final class LoginView: UIViewController {
-    private let play = UIButton(configuration: .filled())
+    private let server = UITextField()
+    private let play = UIButton(type: .custom)
+    private let defaultsKey = "userServer.v1"
     private let settings = UIButton(configuration: .plain())
     private let defaults = UserDefaults.standard
     private let packagedID = Bundle.main.object(forInfoDictionaryKey: "MicrosoftClientID") as? String ?? ""
     private var auth: MicrosoftLogin?
     private var startGame: (([String: String], String) -> Void)?
-    private var address: String
 
     private var client: String {
         packagedID.isEmpty ? defaults.string(forKey: "publicClientID") ?? "" : packagedID
     }
 
-    @objc init(server: String, start: @escaping ([String: String], String) -> Void) {
+    @objc init(start: @escaping ([String: String], String) -> Void) {
         self.startGame = start
-        self.address = server
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
     }
 
-    required init?(coder: NSCoder) { fatalError("Use init(server:start:)") }
+    required init?(coder: NSCoder) { fatalError("Use init(start:)") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         let guide = view.safeAreaLayoutGuide
-        play.configuration?.cornerStyle = .capsule
+        server.text = defaults.string(forKey: defaultsKey)
+        server.attributedPlaceholder = NSAttributedString(
+            string: "服务器地址", attributes: [.foregroundColor: UIColor.secondaryLabel]
+        )
+        server.accessibilityLabel = "服务器地址"
+        server.autocapitalizationType = .none
+        server.autocorrectionType = .no
+        server.smartDashesType = .no
+        server.spellCheckingType = .no
+        server.keyboardType = .URL
+        server.clearButtonMode = .whileEditing
+        server.returnKeyType = .go
+        server.enablesReturnKeyAutomatically = true
+        server.font = .systemFont(ofSize: 16)
+        server.layer.cornerRadius = 9
+        server.backgroundColor = .secondarySystemBackground
+        server.translatesAutoresizingMaskIntoConstraints = false
+        let icon = UIImageView(image: UIImage(systemName: "server.rack"))
+        icon.tintColor = .secondaryLabel
+        icon.contentMode = .center
+        let leading = UIView(frame: CGRect(x: 0, y: 0, width: 42, height: 44))
+        icon.frame = leading.bounds
+        leading.addSubview(icon)
+        server.leftView = leading
+        server.leftViewMode = .always
+        server.addAction(UIAction { [weak self] _ in self?.signIn() }, for: .editingDidEndOnExit)
+        server.addAction(UIAction { [weak self] _ in
+            guard let self, self.server.text?.isEmpty == true else { return }
+            self.defaults.removeObject(forKey: self.defaultsKey)
+        }, for: .editingChanged)
+        view.addSubview(server)
         play.translatesAutoresizingMaskIntoConstraints = false
         play.addAction(UIAction { [weak self] _ in self?.signIn() }, for: .touchUpInside)
         settings.setImage(UIImage(systemName: "gearshape"), for: .normal)
@@ -40,8 +70,12 @@ final class LoginView: UIViewController {
         view.addSubview(settings)
         NSLayoutConstraint.activate([
             play.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-            play.centerYAnchor.constraint(equalTo: guide.centerYAnchor),
-            play.widthAnchor.constraint(equalToConstant: 220),
+            server.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            server.bottomAnchor.constraint(equalTo: guide.centerYAnchor, constant: -7),
+            server.widthAnchor.constraint(equalTo: play.widthAnchor),
+            server.heightAnchor.constraint(equalToConstant: 48),
+            play.topAnchor.constraint(equalTo: guide.centerYAnchor, constant: 7),
+            play.widthAnchor.constraint(equalToConstant: 252),
             play.heightAnchor.constraint(equalToConstant: 48),
             settings.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -10),
             settings.topAnchor.constraint(equalTo: guide.topAnchor, constant: 6),
@@ -64,7 +98,22 @@ final class LoginView: UIViewController {
     }
 
     private func updateButton() {
-        play.setTitle(auth?.hasSession == true ? "进入游戏" : "微软登录", for: .normal)
+        let signedIn = auth?.hasSession == true
+        play.accessibilityLabel = signedIn ? "进入游戏" : "使用 Microsoft 登录"
+        if signedIn {
+            play.setImage(nil, for: .normal)
+            play.configuration = .filled()
+            play.configuration?.title = "进入游戏"
+        } else {
+            play.configuration = nil
+            play.setTitle(nil, for: .normal)
+            let logo = UIImage(named: "MicrosoftLogin")?.withRenderingMode(.alwaysOriginal)
+            play.setImage(logo, for: .normal)
+            play.imageView?.contentMode = .scaleAspectFit
+            play.contentHorizontalAlignment = .fill
+            play.contentVerticalAlignment = .fill
+        }
+        settings.isHidden = !signedIn && UUID(uuidString: client) != nil
     }
 
     private func message(_ text: String) {
@@ -75,13 +124,6 @@ final class LoginView: UIViewController {
 
     private func configure() {
         let alert = UIAlertController(title: "设置", message: nil, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = self.address
-            field.placeholder = "服务器地址"
-            field.autocapitalizationType = .none
-            field.autocorrectionType = .no
-            field.keyboardType = .URL
-        }
         let needsClient = UUID(uuidString: client) == nil
         if needsClient {
             alert.addTextField { field in
@@ -99,17 +141,14 @@ final class LoginView: UIViewController {
             })
         }
         let save = UIAlertAction(title: "保存", style: .default) { [weak self, weak alert] _ in
-            guard let self, let fields = alert?.textFields else { return }
-            let host = (fields[0].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard Self.validServer(host) else { message("服务器地址无效"); return }
+            guard let self else { return }
             if needsClient {
-                let id = (fields[1].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let id = (alert?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard UUID(uuidString: id) != nil else { message("应用 ID 无效"); return }
                 defaults.set(id, forKey: "publicClientID")
                 bindAccount()
             }
-            address = host
-            defaults.set(host, forKey: "lastServer")
+
         }
         alert.addAction(save)
         alert.addAction(UIAlertAction(title: "取消", style: .cancel))
@@ -125,18 +164,30 @@ final class LoginView: UIViewController {
     }
 
     private func signIn() {
-        guard let auth, Self.validServer(address) else { configure(); return }
+        guard play.isEnabled else { return }
+        let address = (server.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.validServer(address) else {
+            if address.isEmpty { server.becomeFirstResponder() }
+            else { message("服务器地址无效") }
+            return
+        }
+        view.endEditing(true)
+        defaults.set(address, forKey: defaultsKey)
+        server.text = address
+        guard let auth else { configure(); return }
+        server.isEnabled = false
         settings.isEnabled = false
         play.isEnabled = false
-        play.configuration?.showsActivityIndicator = true
+        play.alpha = 0.55
         Task {
             do {
                 let profile = try await auth.login()
                 let start = startGame
                 startGame = nil
-                dismiss(animated: false) { start?(profile, self.address) }
+                dismiss(animated: false) { start?(profile, address) }
             } catch {
-                play.configuration?.showsActivityIndicator = false
+                play.alpha = 1
+                server.isEnabled = true
                 play.isEnabled = true
                 settings.isEnabled = true
                 updateButton()

@@ -26,6 +26,8 @@ cp ios/voicechat-client.properties "$out/"
 cp "$game/mods/voicechat-neoforge-1.21.1-2.6.22.jar" "$out/voice.jar"
 "$java/bin/javac" --release 21 -cp "$out/voice.jar" -d "$out/classes" ios/VoiceCheck.java ios/VoiceLoader.java
 "$java/bin/jar" cf "$out/voicecheck.jar" -C "$out/classes" VoiceCheck.class
+xcrun --sdk "$sdk" actool --platform "$sdk" --minimum-deployment-target 17.0 \
+    --target-device iphone --compile "$out" ios/Brand.xcassets >&2
 bash ios/bridge.sh "$out" "$sdk" "$target"
 codesign -f -s - "$out/AngelAuraAmethyst"
 if [ "$sdk" = iphoneos ]; then mkdir -p "$out/assets/indexes"; fi
@@ -73,7 +75,6 @@ if [ "$sdk" = iphoneos ]; then
     python3 ios/assets.py "$out/assets"
 fi
 if [ "$sdk" = iphoneos ]; then
-    cp "$base/Assets.car" "$out/"
     cp "$base"/AppIcon*.png "$out/"
     python3 - "$base/Info.plist" "$out/Info.plist" <<'PYINFO'
 import os, plistlib, sys
@@ -87,10 +88,6 @@ info['CFBundleVersion'] = os.environ.get('BUILD_NUMBER') or info['CFBundleVersio
 info['CFBundleShortVersionString'] = os.environ.get('VERSION_NUMBER') or info['CFBundleShortVersionString']
 target.write_bytes(plistlib.dumps(info))
 PYINFO
-fi
-if [ -n "${SABLE_SERVER:-}" ]; then
-    [[ "$SABLE_SERVER" =~ ^[a-zA-Z0-9.:-]+$ ]] || { echo 'Invalid server address' >&2; exit 2; }
-    plutil -insert SableServer -string "$SABLE_SERVER" "$out/Info.plist"
 fi
 if [ -n "${SABLE_MS_CLIENT_ID:-}" ]; then
     [[ "$SABLE_MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo 'Expected a public client UUID' >&2; exit 2; }

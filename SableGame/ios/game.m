@@ -73,12 +73,9 @@ static NSString *frameSize;
     [vc.view addSubview:view];
     self.window.rootViewController = vc;
     [self.window makeKeyAndVisible];
-    NSString *saved = [NSUserDefaults.standardUserDefaults stringForKey:@"lastServer"] ?: @"";
-    NSString *preset = [NSBundle.mainBundle objectForInfoDictionaryKey:@"SableServer"] ?: @"";
-    NSString *server = NSProcessInfo.processInfo.environment[@"SABLE_SERVER"];
-    if (!server.length) server = saved.length ? saved : preset;
-    SableLogin *login = [[SableLogin alloc] initWithServer:server start:^(NSDictionary *profile, NSString *address) {
-        if (profile.count) [NSUserDefaults.standardUserDefaults setObject:address forKey:@"lastServer"];
+    // Older versions could cache a test endpoint supplied by the launcher.
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"lastServer"];
+    SableLogin *login = [[SableLogin alloc] initWithStart:^(NSDictionary *profile, NSString *address) {
         [self startClient:vc logView:view profile:profile server:address];
     }];
     [vc presentViewController:login animated:NO completion:nil];

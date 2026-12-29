@@ -18,13 +18,13 @@ The output is build/SableGame-iphoneos.ipa, an arm64 archive with an ad hoc sign
 
 ## Microsoft sign-in
 
-Use an approved Microsoft public mobile application with personal account support, Minecraft Services access and redirect URI `dev.local.sablegame://auth`. Set SABLE_MS_CLIENT_ID to the public application UUID at build time. Never provide a client secret. If the build has no ID, Settings accepts a public UUID once. Set SABLE_SERVER at build time to prefill a Minecraft hostname or address. The saved address overrides this default. Both values in the app bundle are public to anyone with the IPA.
+Use an approved Microsoft public mobile application with personal account support, Minecraft Services access and redirect URI `dev.local.sablegame://auth`. Set SABLE_MS_CLIENT_ID to the public application UUID at build time. Never provide a client secret. If the build has no ID, Settings accepts a public UUID once. The server field starts empty. Only a valid address submitted on this device is saved. Clearing it removes the saved value. Builds do not embed a default endpoint.
 
-The launcher shows a single play button. Open the gear to change the server or sign out. A server is required. The first sign-in uses the system browser and PKCE. On subsequent launches, Play exchanges the device-only Keychain refresh credential for a new game session and starts multiplayer directly. Transient network failures leave the stored session intact. A revoked grant requires a fresh login. Access tokens reach the JVM in memory only. Use trusted mods.
+The sign-in control uses the [official Microsoft sign-in assets](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps) for light and dark appearances. The gear provides account settings. The first sign-in uses the system browser and PKCE. On subsequent launches, Play exchanges the device-only Keychain refresh credential for a new game session and starts multiplayer directly. Transient network failures leave the stored session intact. A revoked grant requires a fresh login. Access tokens reach the JVM in memory only. Use trusted mods.
 
 ## Simulator regression
 
-On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted [host:port]. The simulator host overrides the configured address only for that launch. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
+On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
 
 ## Scope
 

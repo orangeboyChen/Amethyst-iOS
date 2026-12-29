@@ -13,5 +13,5 @@ if [ ! -f config/fml.toml ]; then
     echo 'earlyWindowControl = false' > config/fml.toml
 fi
 python3 "$scripts/assets.py" assets
-SIMCTL_CHILD_SABLE_SERVER="${3:-}" SIMCTL_CHILD_ALSOFT_DRIVERS=null xcrun simctl launch --terminate-running-process "$sim" dev.local.SableGame --voice-test
+SIMCTL_CHILD_ALSOFT_DRIVERS=null xcrun simctl launch --terminate-running-process "$sim" dev.local.SableGame --voice-test
 echo "Client log: $data/Documents/game.log"
