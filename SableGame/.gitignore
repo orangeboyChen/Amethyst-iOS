@@ -1,0 +1,8 @@
+.cache/
+build/
+*.class
+*.log
+__pycache__/
+*.ipa
+*.mobileprovision
+*.p12
