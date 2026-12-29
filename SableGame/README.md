@@ -18,13 +18,13 @@ The output is build/SableGame-iphoneos.ipa, an arm64 archive with an ad hoc sign
 
 ## Microsoft sign-in
 
-Register an Entra public mobile client supporting personal Microsoft accounts, configure the custom redirect URI `dev.local.sablegame://auth` and obtain the required Minecraft Services application approval. Build with `SABLE_MS_CLIENT_ID` set to the public application UUID. Never supply a client secret. If the registration is missing, the Microsoft button explains the configuration requirement. The offline button starts the menu without Quick Play.
+Use an approved Microsoft public mobile application with personal account support, Minecraft Services access and redirect URI `dev.local.sablegame://auth`. Set SABLE_MS_CLIENT_ID to the public application UUID at build time. Never provide a client secret. If the build has no ID, Settings accepts a public UUID once. Set SABLE_SERVER at build time to prefill a Minecraft hostname or address. The saved address overrides this default. Both values in the app bundle are public to anyone with the IPA.
 
-Authentication uses the system browser, PKCE and a one-time state. The app exchanges the Microsoft session for Xbox, XSTS and Minecraft tokens and checks the Java profile before launching. Only the refresh token is kept in the device-only Keychain. The game session is passed to the JVM in memory. Clear the local login from the startup screen to switch accounts. Only use trusted mods, as they run in the game process.
+The launcher shows a single play button. Open the gear to change the server or sign out. A server is required. The first sign-in uses the system browser and PKCE. On subsequent launches, Play exchanges the device-only Keychain refresh credential for a new game session and starts multiplayer directly. Transient network failures leave the stored session intact. A revoked grant requires a fresh login. Access tokens reach the JVM in memory only. Use trusted mods.
 
 ## Simulator regression
 
-On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted [host:port]. The optional host pre-fills the login form. After login, a non-empty address starts Quick Play. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
+On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted [host:port]. The simulator host overrides the configured address only for that launch. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
 
 ## Scope
 
@@ -53,5 +53,3 @@ bundle exec fastlane ios beta    # explicitly uploads to App Store Connect
 ```
 
 For local signed builds set VERSION_NUMBER and BUILD_NUMBER to the desired values. For public testing also set DISTRIBUTION=public, EXTERNAL_TESTING_GROUP and CHANGELOG. A successful upload does not guarantee beta review approval or JIT support.
-
-The hosted checks run the actual standalone JNI grab entry point and event pump against menu and world mode changes. World drags rotate the view with relative motion, a stationary tap clicks, and the pause control sends Escape. Opening a menu, losing focus and detaching the view release pending touches. The automated regression drives these transitions without signing in or joining a server.

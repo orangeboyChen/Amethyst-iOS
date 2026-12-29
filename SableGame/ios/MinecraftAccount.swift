@@ -186,5 +186,7 @@ final class MicrosoftLogin: NSObject, ASWebAuthenticationPresentationContextProv
         return ["--username": name, "--uuid": id, "--accessToken": game, "--userType": "msa"]
     }
 
+    var hasSession: Bool { store.read() != nil }
+
     func logout() throws { try store.clear() }
 }

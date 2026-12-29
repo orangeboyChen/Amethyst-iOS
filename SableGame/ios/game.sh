@@ -88,6 +88,10 @@ info['CFBundleShortVersionString'] = os.environ.get('VERSION_NUMBER') or info['C
 target.write_bytes(plistlib.dumps(info))
 PYINFO
 fi
+if [ -n "${SABLE_SERVER:-}" ]; then
+    [[ "$SABLE_SERVER" =~ ^[a-zA-Z0-9.:-]+$ ]] || { echo 'Invalid server address' >&2; exit 2; }
+    plutil -insert SableServer -string "$SABLE_SERVER" "$out/Info.plist"
+fi
 if [ -n "${SABLE_MS_CLIENT_ID:-}" ]; then
     [[ "$SABLE_MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo 'Expected a public client UUID' >&2; exit 2; }
     /usr/libexec/PlistBuddy -c "Add :MicrosoftClientID string $SABLE_MS_CLIENT_ID" "$out/Info.plist"

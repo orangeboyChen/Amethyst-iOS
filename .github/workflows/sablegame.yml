@@ -51,6 +51,7 @@ jobs:
       EXTERNAL_TESTING_GROUP: ${{ inputs.external_testing_group }}
       CHANGELOG: ${{ inputs.changelog }}
       APP_IDENTIFIER: ${{ vars.APP_IDENTIFIER }}
+      SABLE_SERVER: ${{ vars.SABLE_SERVER }}
       SABLE_MS_CLIENT_ID: ${{ vars.SABLE_MS_CLIENT_ID }}
       AMETHYST_APP: ${{ vars.AMETHYST_APP }}
       FASTLANE_SKIP_UPDATE_CHECK: "1"

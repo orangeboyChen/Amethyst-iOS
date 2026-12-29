@@ -64,7 +64,7 @@ static NSString *frameSize;
     view.editable = NO;
     view.textColor = UIColor.whiteColor;
     view.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
-    view.text = @"Minecraft 1.21.1 · NeoForge 21.1.267";
+    view.text = @"";
     vc.view = [MetalView new];
     view.frame = vc.view.bounds;
     view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -74,7 +74,9 @@ static NSString *frameSize;
     self.window.rootViewController = vc;
     [self.window makeKeyAndVisible];
     NSString *saved = [NSUserDefaults.standardUserDefaults stringForKey:@"lastServer"] ?: @"";
-    NSString *server = NSProcessInfo.processInfo.environment[@"SABLE_SERVER"] ?: saved;
+    NSString *preset = [NSBundle.mainBundle objectForInfoDictionaryKey:@"SableServer"] ?: @"";
+    NSString *server = NSProcessInfo.processInfo.environment[@"SABLE_SERVER"];
+    if (!server.length) server = saved.length ? saved : preset;
     SableLogin *login = [[SableLogin alloc] initWithServer:server start:^(NSDictionary *profile, NSString *address) {
         if (profile.count) [NSUserDefaults.standardUserDefaults setObject:address forKey:@"lastServer"];
         [self startClient:vc logView:view profile:profile server:address];
@@ -155,13 +157,24 @@ static NSString *frameSize;
         }
     }
     [@"version:3955\nonboardAccessibility:false\nsoundCategory_master:0.0\n" writeToFile:@"options.txt" atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    UIActivityIndicatorView *loading = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    loading.center = metal.center;
+    loading.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin |
+                               UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [metal addSubview:loading];
+    [loading startAnimating];
     [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer){
         NSString *s = [NSString stringWithContentsOfFile:log encoding:NSUTF8StringEncoding error:NULL];
         if ([s containsString:@"OpenGL Renderer:"]) {
+            [loading removeFromSuperview];
             view.hidden = YES;
             [timer invalidate];
         }
-        if (s.length) view.text = [s substringFromIndex:MAX((NSInteger)s.length-1400,0)];
+        if ([s containsString:@"JVM returned"] || [s containsString:@"Invalid game launch profile"]) {
+            [loading removeFromSuperview];
+            view.text = @"启动失败";
+            [timer invalidate];
+        }
     }];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
         NSString *config = [NSString stringWithContentsOfFile:[root stringByAppendingPathComponent:@"launch.json"] encoding:NSUTF8StringEncoding error:NULL];
@@ -173,10 +186,8 @@ static NSString *frameSize;
             return;
         }
         NSMutableArray *params = [a[2] mutableCopy];
-        NSDictionary *identity = profile.count ? profile : @{
-            @"--username": @"SableProbe", @"--uuid": @"00000000000040008000000000000001",
-            @"--accessToken": @"offline", @"--userType": @"legacy"
-        };
+        if (!server.length || !profile.count) return;
+        NSDictionary *identity = profile;
         for (NSString *key in @[@"--username", @"--uuid", @"--accessToken", @"--userType"]) {
             if (![identity[key] length]) return;
             [params addObjectsFromArray:@[key,identity[key]]];

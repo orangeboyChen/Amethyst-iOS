@@ -7,3 +7,4 @@ __pycache__/
 *.mobileprovision
 *.p12
 /fastlane/report.xml
+/fastlane/README.md
