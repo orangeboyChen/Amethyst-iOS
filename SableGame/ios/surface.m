@@ -34,3 +34,16 @@ CGFloat MathUtils_map(CGFloat x, CGFloat a, CGFloat b, CGFloat c, CGFloat d) {
 // Clipboard and external navigation are intentionally unavailable in the game bridge.
 jstring UIKit_accessClipboard(JNIEnv *env, jint action, jstring src) { return NULL; }
 void openLink(UIViewController *vc, NSURL *url) { }
+
+// UIKit owns the observer. Java can switch cursor mode on the render thread.
+static void (^grabObserver)(BOOL);
+void observeGrab(void (^observer)(BOOL)) {
+    NSCAssert(NSThread.isMainThread, @"Bind the surface on the main thread");
+    grabObserver = [observer copy];
+}
+
+void standaloneGrabChanged(BOOL grabbed) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (grabObserver) grabObserver(grabbed);
+    });
+}

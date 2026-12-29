@@ -15,7 +15,7 @@ sed -e 's/EGL_WINDOW_BIT|EGL_PBUFFER_BIT/EGL_WINDOW_BIT/' \
     "$native/ctxbridges/gl_bridge.m" > "$build/gl.m"
 surface="$PWD/ios/surface.m"
 cd "$native"
-xcrun --sdk "$sdk" clang -dynamiclib -target "$target" -fcommon -fobjc-arc \
+xcrun --sdk "$sdk" clang -DSABLE_STANDALONE -dynamiclib -target "$target" -fcommon -fobjc-arc \
     -I. -Ictxbridges -Iexternal/mesa -Iexternal/Apple -Iexternal/fishhook \
     -Iexternal/AltKit -Iexternal/DBNumberedSlider/Classes \
     -framework UIKit -framework Foundation -framework QuartzCore \

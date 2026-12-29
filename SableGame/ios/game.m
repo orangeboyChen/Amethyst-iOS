@@ -2,33 +2,61 @@
 #include <dlfcn.h>
 #import "account.h"
 int runGame(int, char **, int, char **, const char *, int, char **);
-typedef void (*Cursor)(char, CGFloat, CGFloat);
-typedef void (*Button)(int, int, int);
-static Cursor moveCursor;
-static Button mouseButton;
+#import "Touch.h"
 static NSString *frameSize;
 
 @interface MetalView : UIView
+@property(nonatomic, strong) TouchInput *input;
+@property(nonatomic, weak) UITouch *primary;
 @end
+
 @implementation MetalView
 + (Class)layerClass { return CAMetalLayer.class; }
+
+- (CGPoint)pixel:(UITouch *)touch {
+    CGPoint point = [touch locationInView:self];
+    return CGPointMake(point.x * self.layer.contentsScale, point.y * self.layer.contentsScale);
+}
+
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    if (!moveCursor || !mouseButton) return;
-    CGPoint point = [touches.anyObject locationInView:self];
-    moveCursor(0, point.x * self.layer.contentsScale, point.y * self.layer.contentsScale);
-    mouseButton(0, 1, 0);
+    if (self.primary) return;
+    self.primary = touches.anyObject;
+    [self.input begin:[self pixel:self.primary]];
 }
+
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    if (self.primary && [touches containsObject:self.primary]) [self.input move:[self pixel:self.primary]];
+}
+
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    if (mouseButton) mouseButton(0, 0, 0);
+    if (!self.primary || ![touches containsObject:self.primary]) return;
+    [self.input end:[self pixel:self.primary]];
+    self.primary = nil;
 }
+
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    [self touchesEnded:touches withEvent:event];
+    if (self.primary && [touches containsObject:self.primary]) [self releaseTouch];
+}
+
+- (void)releaseTouch {
+    [self.input cancel];
+    self.primary = nil;
+}
+
+- (void)willMoveToWindow:(UIWindow *)window {
+    if (!window) [self releaseTouch];
+    [super willMoveToWindow:window];
 }
 @end
 @interface Scene : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @end
 @implementation Scene
+- (void)sceneWillResignActive:(UIScene *)scene {
+    MetalView *surface = (MetalView *)self.window.rootViewController.view;
+    [surface releaseTouch];
+}
+
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     UIViewController *vc = [UIViewController new];
@@ -63,9 +91,36 @@ static NSString *frameSize;
     if (!setSurface) { view.text = @"Missing Metal surface bridge"; return; }
     setSurface(vc.view);
     void (*resize)(int,int) = dlsym(bridge, "CallbackBridge_nativeSendScreenSize");
-    moveCursor = dlsym(bridge,"CallbackBridge_nativeSendCursorPos");
-    mouseButton = dlsym(bridge,"CallbackBridge_nativeSendMouseButton");
-    if (!resize || !moveCursor || !mouseButton) { view.text = @"GLFW bridge unavailable"; return; }
+    Cursor cursor = dlsym(bridge, "CallbackBridge_nativeSendCursorPos");
+    Button button = dlsym(bridge, "CallbackBridge_nativeSendMouseButton");
+    Key key = dlsym(bridge, "CallbackBridge_nativeSendKey");
+    ObserveGrab observe = dlsym(bridge, "observeGrab");
+    if (!resize || !cursor || !button || !key || !observe) { view.text = @"GLFW bridge unavailable"; return; }
+    MetalView *metal = (MetalView *)vc.view;
+    metal.input = [[TouchInput alloc] initWithCursor:cursor button:button key:key];
+    UIButton *pause = [UIButton buttonWithConfiguration:UIButtonConfiguration.grayButtonConfiguration primaryAction:nil];
+    [pause setImage:[UIImage systemImageNamed:@"pause.fill"] forState:UIControlStateNormal];
+    pause.accessibilityLabel = @"暂停游戏";
+    pause.hidden = YES;
+    pause.translatesAutoresizingMaskIntoConstraints = NO;
+    [metal addSubview:pause];
+    [NSLayoutConstraint activateConstraints:@[
+        [pause.topAnchor constraintEqualToAnchor:metal.safeAreaLayoutGuide.topAnchor constant:6],
+        [pause.centerXAnchor constraintEqualToAnchor:metal.centerXAnchor],
+        [pause.widthAnchor constraintGreaterThanOrEqualToConstant:44],
+        [pause.heightAnchor constraintGreaterThanOrEqualToConstant:44]
+    ]];
+    __weak MetalView *weakMetal = metal;
+    [pause addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakMetal.input escape];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    observe(^(BOOL grabbed) {
+        MetalView *surface = weakMetal;
+        if (!surface || surface.input.grabbed == grabbed) return;
+        [surface releaseTouch];
+        [surface.input setGrabbed:grabbed];
+        pause.hidden = !grabbed;
+    });
     vc.view.layer.contentsScale = 1;
     CGSize size = vc.view.bounds.size;
     int w = (int)size.width & ~1, h = (int)size.height & ~1;

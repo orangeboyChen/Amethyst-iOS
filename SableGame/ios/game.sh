@@ -32,13 +32,14 @@ if [ "$sdk" = iphoneos ]; then mkdir -p "$out/assets/indexes"; fi
 python3 ios/pack.py "$out"
 sdkroot=$(xcrun --sdk "$sdk" --show-sdk-path)
 obj=$(dirname "$out")
+xcrun --sdk "$sdk" clang -target "$target" -fobjc-arc -c ios/Touch.m -o "$obj/touch.o"
 xcrun --sdk "$sdk" clang -target "$target" -fobjc-arc -c ios/game.m -o "$obj/scene.o"
 xcrun --sdk "$sdk" clang -target "$target" -I"$java/include" -I"$java/include/darwin" \
     -c ios/game.c -o "$obj/game.o"
 xcrun --sdk "$sdk" swiftc -target "$target" -sdk "$sdkroot" -parse-as-library -swift-version 5 \
     -enable-bare-slash-regex -Xlinker -rpath -Xlinker @executable_path/Frameworks \
     -framework QuartzCore -framework UIKit -framework Foundation -framework AuthenticationServices -framework Security \
-    ios/MinecraftAccount.swift ios/LoginView.swift "$obj/scene.o" "$obj/game.o" -o "$out/SableGame"
+    ios/MinecraftAccount.swift ios/LoginView.swift "$obj/scene.o" "$obj/touch.o" "$obj/game.o" -o "$out/SableGame"
 cat > "$out/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
