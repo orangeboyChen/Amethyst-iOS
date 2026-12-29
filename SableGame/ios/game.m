@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #include <dlfcn.h>
+#import "account.h"
 int runGame(int, char **, int, char **, const char *, int, char **);
 typedef void (*Cursor)(char, CGFloat, CGFloat);
 typedef void (*Button)(int, int, int);
@@ -44,6 +45,17 @@ static NSString *frameSize;
     [vc.view addSubview:view];
     self.window.rootViewController = vc;
     [self.window makeKeyAndVisible];
+    NSString *saved = [NSUserDefaults.standardUserDefaults stringForKey:@"lastServer"] ?: @"";
+    NSString *server = NSProcessInfo.processInfo.environment[@"SABLE_SERVER"] ?: saved;
+    SableLogin *login = [[SableLogin alloc] initWithServer:server start:^(NSDictionary *profile, NSString *address) {
+        if (profile.count) [NSUserDefaults.standardUserDefaults setObject:address forKey:@"lastServer"];
+        [self startClient:vc logView:view profile:profile server:address];
+    }];
+    [vc presentViewController:login animated:NO completion:nil];
+}
+
+- (void)startClient:(UIViewController *)vc logView:(UITextView *)view
+            profile:(NSDictionary *)profile server:(NSString *)server {
     NSString *root = NSBundle.mainBundle.bundlePath;
     void *bridge = dlopen([root stringByAppendingPathComponent:@"AngelAuraAmethyst"].fileSystemRepresentation, RTLD_GLOBAL | RTLD_LAZY);
     if (!bridge) { view.text = @(dlerror()); return; }
@@ -101,7 +113,20 @@ static NSString *frameSize;
         config = [[config stringByReplacingOccurrencesOfString:@"@APP" withString:root] stringByReplacingOccurrencesOfString:@"@WORK" withString:work];
         config = [config stringByReplacingOccurrencesOfString:@"844x390" withString:frameSize];
         NSArray *a = [NSJSONSerialization JSONObjectWithData:[config dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
-        NSString *server = NSProcessInfo.processInfo.environment[@"SABLE_SERVER"];
+        if (!a || a.count != 3 || [a[0] count] > 122 || [a[2] count] > 112) {
+            fprintf(stderr, "Invalid game launch profile\n");
+            return;
+        }
+        NSMutableArray *params = [a[2] mutableCopy];
+        NSDictionary *identity = profile.count ? profile : @{
+            @"--username": @"SableProbe", @"--uuid": @"00000000000040008000000000000001",
+            @"--accessToken": @"offline", @"--userType": @"legacy"
+        };
+        for (NSString *key in @[@"--username", @"--uuid", @"--accessToken", @"--userType"]) {
+            if (![identity[key] length]) return;
+            [params addObjectsFromArray:@[key,identity[key]]];
+        }
+        a = @[a[0],a[1],params];
         if (server.length) {
             NSArray *quickPlay = [a[2] arrayByAddingObjectsFromArray:@[@"--quickPlayMultiplayer",server]];
             a = @[a[0],a[1],quickPlay];

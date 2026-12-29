@@ -16,9 +16,15 @@ bash build-iphone.sh /path/to/Payload/AngelAuraAmethyst.app
 
 The output is build/SableGame-iphoneos.ipa, an arm64 archive with an ad hoc signature. Use a compatible development profile to sign the executable and embedded libraries before installation. The tested nightly includes ANGLE targeting iOS 26.5. The JVM currently uses interpreter mode and a 4 GiB maximum heap. Simulator success does not verify iOS memory limits, executable memory availability, native library loading or physical device gameplay.
 
+## Microsoft sign-in
+
+Register an Entra public mobile client supporting personal Microsoft accounts, configure the custom redirect URI `dev.local.sablegame://auth` and obtain the required Minecraft Services application approval. Build with `SABLE_MS_CLIENT_ID` set to the public application UUID. Never supply a client secret. If the registration is missing, the Microsoft button explains the configuration requirement. The offline button starts the menu without Quick Play.
+
+Authentication uses the system browser, PKCE and a one-time state. The app exchanges the Microsoft session for Xbox, XSTS and Minecraft tokens and checks the Java profile before launching. Only the refresh token is kept in the device-only Keychain. The game session is passed to the JVM in memory. Clear the local login from the startup screen to switch accounts. Only use trusted mods, as they run in the game process.
+
 ## Simulator regression
 
-On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted [host:port]. The optional host uses Quick Play. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
+On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAuraAmethyst.app. Boot an arm64 iPhone simulator and use bash ios/run.sh /path/to/converted/AngelAuraAmethyst.app booted [host:port]. The optional host pre-fills the login form. After login, a non-empty address starts Quick Play. This installs into a dedicated simulator container and resets the test options and voice profile. The JVM can take several minutes to reach the menu.
 
 ## Scope
 

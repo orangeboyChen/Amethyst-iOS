@@ -34,7 +34,7 @@ for arg in it:
     if arg=='-p':arg='--module-path='+next(it)
     elif arg.startswith('--'):arg+='='+next(it)
     jvm.append(arg.replace('${library_directory}','@APP/libraries').replace('${classpath_separator}',':').replace('${version_name}',version))
-args=neo['arguments']['game']+['--username','SableProbe','--version',version,'--gameDir','@WORK','--assetsDir','@APP/assets' if (root/'assets').exists() else '@WORK/assets','--assetIndex','17','--uuid','00000000000040008000000000000001','--accessToken','offline','--userType','legacy','--versionType','release']
+args=neo['arguments']['game']+['--version',version,'--gameDir','@WORK','--assetsDir','@APP/assets' if (root/'assets').exists() else '@WORK/assets','--assetIndex','17','--versionType','release']
 (root/'launch.json').write_text(json.dumps([jvm,neo['mainClass'].replace('.','/'),args]))
 # NeoForge locates patched game jars by Maven coordinate outside the launch classpath.
 for folder in ['net/minecraft/client/1.21.1-20240808.144430','net/neoforged/neoforge/21.1.267']:

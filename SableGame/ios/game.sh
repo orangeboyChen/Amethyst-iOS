@@ -30,13 +30,23 @@ bash ios/bridge.sh "$out" "$sdk" "$target"
 codesign -f -s - "$out/AngelAuraAmethyst"
 if [ "$sdk" = iphoneos ]; then mkdir -p "$out/assets/indexes"; fi
 python3 ios/pack.py "$out"
-xcrun --sdk "$sdk" clang -target "$target" -fobjc-arc -Wl,-rpath,@executable_path/Frameworks -framework QuartzCore -framework UIKit -framework Foundation \
-    -I"$java/include" -I"$java/include/darwin" ios/game.m ios/game.c -o "$out/SableGame"
+sdkroot=$(xcrun --sdk "$sdk" --show-sdk-path)
+obj=$(dirname "$out")
+xcrun --sdk "$sdk" clang -target "$target" -fobjc-arc -c ios/game.m -o "$obj/scene.o"
+xcrun --sdk "$sdk" clang -target "$target" -I"$java/include" -I"$java/include/darwin" \
+    -c ios/game.c -o "$obj/game.o"
+xcrun --sdk "$sdk" swiftc -target "$target" -sdk "$sdkroot" -parse-as-library -swift-version 5 \
+    -enable-bare-slash-regex -Xlinker -rpath -Xlinker @executable_path/Frameworks \
+    -framework QuartzCore -framework UIKit -framework Foundation -framework AuthenticationServices -framework Security \
+    ios/MinecraftAccount.swift ios/LoginView.swift "$obj/scene.o" "$obj/game.o" -o "$out/SableGame"
 cat > "$out/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>NSLocalNetworkUsageDescription</key><string>连接你指定的局域网 Minecraft 服务器。</string>
 <key>CFBundleIdentifier</key><string>dev.local.SableGame</string>
+<key>CFBundleURLTypes</key><array><dict>
+<key>CFBundleURLSchemes</key><array><string>dev.local.sablegame</string></array>
+</dict></array>
 <key>CFBundleExecutable</key><string>SableGame</string>
 <key>CFBundleName</key><string>SableGame</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -61,6 +71,10 @@ if [ "$sdk" = iphoneos ]; then
     /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 26.5' "$out/Info.plist"
     mkdir -p "$out/assets/indexes"
     python3 ios/assets.py "$out/assets"
+fi
+if [ -n "${SABLE_MS_CLIENT_ID:-}" ]; then
+    [[ "$SABLE_MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo 'Expected a public client UUID' >&2; exit 2; }
+    /usr/libexec/PlistBuddy -c "Add :MicrosoftClientID string $SABLE_MS_CLIENT_ID" "$out/Info.plist"
 fi
 codesign --force --deep -s - "$out"
 echo "$out"
