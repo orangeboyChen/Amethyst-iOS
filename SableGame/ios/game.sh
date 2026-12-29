@@ -70,8 +70,23 @@ if [ "$sdk" = iphoneos ]; then
     /usr/libexec/PlistBuddy -c 'Add :CFBundleSupportedPlatforms array' "$out/Info.plist"
     /usr/libexec/PlistBuddy -c 'Add :CFBundleSupportedPlatforms:0 string iPhoneOS' "$out/Info.plist"
     /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 26.5' "$out/Info.plist"
-    mkdir -p "$out/assets/indexes"
     python3 ios/assets.py "$out/assets"
+fi
+if [ "$sdk" = iphoneos ]; then
+    cp "$base/Assets.car" "$out/"
+    cp "$base"/AppIcon*.png "$out/"
+    python3 - "$base/Info.plist" "$out/Info.plist" <<'PYINFO'
+import os, plistlib, sys
+from pathlib import Path
+base, target = map(Path, sys.argv[1:])
+src = plistlib.loads(base.read_bytes())
+info = plistlib.loads(target.read_bytes())
+info['CFBundleIcons'] = {'CFBundlePrimaryIcon': src['CFBundleIcons']['CFBundlePrimaryIcon']}
+info['CFBundleIdentifier'] = os.environ.get('APP_IDENTIFIER') or info['CFBundleIdentifier']
+info['CFBundleVersion'] = os.environ.get('BUILD_NUMBER') or info['CFBundleVersion']
+info['CFBundleShortVersionString'] = os.environ.get('VERSION_NUMBER') or info['CFBundleShortVersionString']
+target.write_bytes(plistlib.dumps(info))
+PYINFO
 fi
 if [ -n "${SABLE_MS_CLIENT_ID:-}" ]; then
     [[ "$SABLE_MS_CLIENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo 'Expected a public client UUID' >&2; exit 2; }

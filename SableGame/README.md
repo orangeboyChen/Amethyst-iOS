@@ -31,3 +31,27 @@ On a separate copy of the runtime, run python3 ios/simulator.py /path/to/AngelAu
 - Basic taps map to GLFW mouse presses. The full Amethyst controller editor, clipboard and external URLs are not connected.
 - VoiceLoader loads Java Opus from Simple Voice Chat 2.6.22 in isolation. VoiceCheck encodes and decodes ten silent 20 ms mono frames. The --voice-test mode also loads the mod with native codecs and voice chat disabled. OpenAL uses null output. No microphone permission is requested.
 - Inspect Documents/game.log, Documents/trace.log and Documents/voice-result.txt inside the app container. Check for Rapier3D initialization and sable_rapier library loads separately from Sable mod discovery. The renderer can log shader and framebuffer errors.
+
+## Fastlane and TestFlight
+
+Run all commands in SableGame. The workflow is local to this fork. It does not dispatch remote builds, sync signing files from a separate Git repository or upload the private game IPA to GitHub.
+
+1. Prepare an isolated Apple Silicon macOS runner with labels self-hosted, macOS, ARM64, sablegame. Install Xcode, JDK 21, Ruby 4, Bundler and the private runtime and game inputs above. Do not put the signing runner on untrusted pull request jobs. The checks workflow uses GitHub-hosted macOS.
+2. Configure the testflight environment in this repository. Set variables AMETHYST_APP (absolute path to an original device app), APP_IDENTIFIER, SABLE_MS_CLIENT_ID, IOS_PROFILE_PATH (absolute path to an App Store profile) and IOS_SIGNING_IDENTITY (installed Apple Distribution identity). Install the identity in the runner's unlocked signing keychain. Store ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_BASE64 (base64 .p8 contents) as environment secrets. Use an app-specific API key where possible. Limit deployment to reviewed main commits.
+3. Create the App Store Connect record and any external testing group before the first upload. Only distribute content you are authorized to distribute. The JVM, native libraries and modified game content need separate validation against Apple's distribution requirements.
+4. Once the workflow lands on main, open Actions → SableGame TestFlight → Run workflow. Set version_number and optionally build_number. Leaving the build blank selects the latest TestFlight number for that version plus one. The first build is 1. Internal uploads use the app's automatic internal groups. Public testing requires an existing external group and What to Test text and requests beta review. Release notes appear in the workflow summary.
+
+Local commands:
+
+```sh
+bundle install
+ruby tests/release_test.rb
+bash tests/grab.sh
+bundle exec fastlane ios build   # ad hoc iPhone IPA; AMETHYST_APP required
+bundle exec fastlane ios signed  # provision, sign and verify without upload
+bundle exec fastlane ios beta    # explicitly uploads to App Store Connect
+```
+
+For local signed builds set VERSION_NUMBER and BUILD_NUMBER to the desired values. For public testing also set DISTRIBUTION=public, EXTERNAL_TESTING_GROUP and CHANGELOG. A successful upload does not guarantee beta review approval or JIT support.
+
+The hosted checks run the actual standalone JNI grab entry point and event pump against menu and world mode changes. World drags rotate the view with relative motion, a stationary tap clicks, and the pause control sends Escape. Opening a menu, losing focus and detaching the view release pending touches. The automated regression drives these transitions without signing in or joining a server.

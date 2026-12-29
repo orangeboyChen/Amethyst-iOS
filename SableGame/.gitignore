@@ -6,3 +6,4 @@ __pycache__/
 *.ipa
 *.mobileprovision
 *.p12
+/fastlane/report.xml
