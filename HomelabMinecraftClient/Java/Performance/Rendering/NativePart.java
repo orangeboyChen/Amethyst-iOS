@@ -11,6 +11,10 @@ public interface NativePart {
         int[] homelab$boneMesh();
     }
 
+    interface MachineBuffers {
+        VertexConsumer homelab$openLayer(net.minecraft.client.renderer.RenderType layer);
+    }
+
     interface Machine {
         boolean homelab$drawMachine(net.minecraft.world.level.block.entity.BlockEntity entity,
                                     PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers);

@@ -11,6 +11,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.NativePart;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
+import com.nowcent.homelab.minecraftclient.performance.SectionLights;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import com.nowcent.homelab.minecraftclient.performance.KineticRotation;
 import com.nowcent.homelab.minecraftclient.performance.MachineLoad;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
@@ -82,7 +85,21 @@ abstract class KineticRenderMixin implements NativePart.Machine {
         var pos = be.getBlockPos();
         // Use the dispatcher's validated block state, retaining dynamic emission
         // and sky/block light. Transformed worlds need the mod's own correction.
-        int light = LevelRenderer.getLightColor(level, state, pos);
+        int light = -1;
+        if (ClientRenderOptions.driveLight && SectionLights.enabled()) {
+            var engine = level.getLightEngine();
+            if (engine.getClass() == LevelLightEngine.class) {
+                light = ((SectionLights.Source)engine).homelab$sample(pos);
+                if (light >= 0) {
+                    if (state.emissiveRendering(level, pos)) light = 0xf000f0;
+                    else {
+                        int emission = state.getLightEmission(level, pos);
+                        if (emission > ((light >>> 4) & 15)) light = (light & 0xf00000) | (emission << 4);
+                    }
+                }
+            }
+        }
+        if (light < 0) light = LevelRenderer.getLightColor(level, state, pos);
         if (homelab$profile && (homelab$direct & 63) == 0) {
             if (light != LevelRenderer.getLightColor(level, pos)) throw new AssertionError("Kinetic light mismatch");
             homelab$verified++;
@@ -91,7 +108,10 @@ abstract class KineticRenderMixin implements NativePart.Machine {
         var axis = KineticBlockEntityRenderer.getRotationAxisOf(entity);
         float offset = KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, pos, axis);
         var layer = last ? homelab$lastLayer : homelab$layers.get(state);
-        if (!spindle.homelab$instance(pose, buffers.getBuffer(layer), light, axis.ordinal(),
+        var consumer = ClientRenderOptions.irisLayers && buffers instanceof NativePart.MachineBuffers source
+            ? source.homelab$openLayer(layer) : null;
+        if (consumer == null) consumer = buffers.getBuffer(layer);
+        if (!spindle.homelab$instance(pose, consumer, light, axis.ordinal(),
                 AnimationTickHolder.getRenderTime(level), entity.getSpeed(), offset)) return false;
         if (homelab$profile && (++homelab$direct == 1 || homelab$direct % 10000 == 0))
             System.err.println("[Create] direct=" + homelab$direct + " verified=" + homelab$verified);

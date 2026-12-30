@@ -165,6 +165,7 @@ if [[ ${HOMELAB_INDEX_PACKAGES:-1} == 1 ]]; then
 fi
 client=("$out"/libraries/net/minecraft/client/*/*-srg.jar)
 # Compile against the renderer nested in the pinned Sodium mod.
+iris=("$out"/mods/iris-*.jar)
 sodium=("$out"/mods/sodium-*.jar)
 unzip -p "${sodium[0]}" 'META-INF/jarjar/net.caffeinemc.sodium-*-mod.jar' > "$(dirname "$out")/sodium.jar"
 # Compile against the same mesh and shader interfaces that Create loads.
@@ -185,7 +186,7 @@ dfu=("$out"/libraries/com/mojang/datafixerupper/*/*.jar)
 jei=("$out"/mods/jei-*-neoforge-*.jar)
 fastutil=("$out"/libraries/it/unimi/dsi/fastutil/*/*.jar)
 "$java/bin/java" -cp "$hostcp" Scripts/Java/PaletteClasspath.java "${patched[0]}" "$stage/palette"
-"$java/bin/javac" --release 21 -proc:none -cp "$stage/mixinextras.jar:$stage/palette:${mixin[0]}:${patched[0]}:${universal[0]}:${client[0]}:${joml[0]}:${brigadier[0]}:${fastutil[0]}:${guava[0]}:${jei[0]}:${dfu[0]}:${commons[0]}:${dist[0]}:${create[0]}:${sublevels[0]}:$stage/sodium.jar:$stage/ponder.jar:$stage/flywheel.jar:$out/libs/lwjgl.jar" \
+"$java/bin/javac" --release 21 -proc:none -cp "$stage/mixinextras.jar:$stage/palette:${mixin[0]}:${patched[0]}:${universal[0]}:${client[0]}:${joml[0]}:${brigadier[0]}:${fastutil[0]}:${guava[0]}:${jei[0]}:${dfu[0]}:${commons[0]}:${dist[0]}:${create[0]}:${sublevels[0]}:${iris[0]}:$stage/sodium.jar:$stage/ponder.jar:$stage/flywheel.jar:$out/libs/lwjgl.jar" \
     -d "$perf" Java/Performance/*/*.java "$perf/LeafVersion.java" "$perf/QuadVersion.java"
 "$java/bin/jar" cf "$out/homelabclientperf.jar" -C "$perf" . \
     -C Java/Performance/Resources META-INF -C Java/Performance/Resources homelabclientperf.mixins.json

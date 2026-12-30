@@ -95,6 +95,10 @@ Compact Create mechanisms such as gears and gearboxes use the same depth test wi
 
 Repeated Create motors and small bracketed drives can submit an existing native instance after the dispatcher checks visibility, block validity and distance. The first draw for each renderer and block state in every frame runs through Create. Subsequent draws still sample live lighting, rotation offsets, speed and animation time. Active sublevels, shader packs, Flywheel visualization, stress effects, debug coloring, damage overlays and two-part large gears keep the regular path. Set `-Dhomelab.disableMachineDispatch=true` to compare.
 
+Repeated mechanical draws can look up a registered solid or cutout layer directly in the current Iris affinity map. Grouped draws, wrapping functions, missing entries and completed batches still go through the original ordering logic. The segment supplies a live builder on every draw. Set `-Dhomelab.disableIrisLayers=true` for comparisons.
+
+The mechanical light probe samples the current light engine's visible section data before falling back to the game getter. Both dynamic emission and emissive rendering remain live. Set `-Dhomelab.disableDriveLight=true` to restore the game getter.
+
 The default item path packs plain faces directly into unused batch storage. Only a complete list reserves output vertices. Tinted faces, glint writers, custom quads and nonstandard lists keep their existing rendering paths. Use `-Dhomelab.disablePlainItems=true` for comparisons.
 
 Adult cows, sheep, pigs and chickens can submit their head and body in one native batch. The client checks each bone and its ordered cube identities before drawing. Up to 16 bones can share a parent pose, with up to eight complete cubes per bone. Native code validates the ranges and composes each live local pose before the existing CPU or Metal backend consumes the jobs. Babies, modified parts with children, scaled parts and unsupported models keep the regular traversal. Use `-Dhomelab.disableAnimalRig=true` to disable this optimization.

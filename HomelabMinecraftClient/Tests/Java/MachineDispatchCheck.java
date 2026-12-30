@@ -95,8 +95,37 @@ final class MachineDispatchCheck {
         require(Collections.frequency(steps,"homelab$instance")==1);
         System.out.println("PASS repeated kinetic dispatch, live animation and fallback guards");
     }
+    // The repeated-layer lookup relies on the graph and affinity table
+    // sharing one lifetime. Fail closed on changes to Iris' ordering path.
+    static void verifyIrisLayers() throws Exception {
+        String base = "net/irisshaders/batchedentityrendering/impl/";
+        String iris = base+"FullyBufferedMultiBufferSource";
+        String graph = base+"ordering/GraphTranslucencyRenderOrderManager";
+        String layer = "Lnet/minecraft/client/renderer/RenderType;";
+        String get = "("+layer+")Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        var open = calls(method(iris,"getBuffer",get));
+        require(open.subList(0,4).equals(List.of("removeReady","apply","begin","get")));
+        require(open.indexOf("put") > open.indexOf("begin"));
+        require(open.getLast().equals("getBuffer"));
+        var ready = method(iris,"readyUp","()V");
+        var reset = call(ready,base+"ordering/RenderOrderManager","reset","()V");
+        require(reset.getNext().getNext() instanceof FieldInsnNode field && field.name.equals("affinities"));
+        require(reset.getNext().getNext().getNext() == call(ready,"java/util/LinkedHashMap","clear","()V"));
+        var begin = method(graph,"begin","("+layer+")V");
+        require(calls(begin).equals(List.of("getTransparencyType","get","add","put","get","orElse","put")));
+        var add = call(begin,"de/odysseus/ithaka/digraph/Digraph","add","(Ljava/lang/Object;)Z");
+        require(add.getNext().getNext().getNext() instanceof FieldInsnNode group && group.name.equals("inGroup")
+            && group.getNext() instanceof JumpInsnNode skip && skip.getOpcode()==Opcodes.IFEQ
+            && skip.label.getNext().getOpcode()==Opcodes.RETURN);
+        var lookup = calls(method(mix+"IrisMachineMixin","homelab$openLayer",get));
+        require(lookup.containsAll(List.of("homelab$inGroup","solid","cutout","cutoutMipped","get","getBuffer")));
+        require(lookup.indexOf("homelab$inGroup") < lookup.indexOf("get"));
+        System.out.println("PASS Iris layer registration, group ordering and simultaneous reset");
+    }
+
     public static void main(String[] args0) throws Exception {
         verifyRenderDispatch();
+        verifyIrisLayers();
         var tick = method(pipe,"tickFlowProgress","(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V");
         for (String wrapper : List.of("spawnParticles","spawnSplashOnRim")) {
             String desc = "("+args+")V";
