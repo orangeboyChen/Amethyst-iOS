@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.nowcent.homelab.minecraftclient.performance.BeltScroll;
 import com.nowcent.homelab.minecraftclient.performance.CreateMeshState;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.MetalGeometry;
 import com.nowcent.homelab.minecraftclient.performance.StaticSpriteMesh;
@@ -43,6 +44,8 @@ abstract class CreatePreparedMeshMixin implements com.nowcent.homelab.minecraftc
         && !Boolean.getBoolean("homelab.disableBeltBatch");
 
     @Unique private StaticSpriteMesh homelab$staticSprite;
+    @Unique private int[] homelab$uploaded;
+    @Unique private Integer homelab$resident;
     @Unique private static final boolean homelab$staticBatch = homelab$prepare
         && !Boolean.getBoolean("homelab.disableStaticSpriteBatch");
 
@@ -95,7 +98,15 @@ abstract class CreatePreparedMeshMixin implements com.nowcent.homelab.minecraftc
         if (lights[0].getClass() != Vector3f.class || lights[1].getClass() != Vector3f.class) return false;
         var parameters = homelab$state.prepare(parent.pose(), parent.normal(), lights,
             1, 1, 1, 1, invertFakeDiffuseNormal, shadeSwapVertices);
-        return MetalGeometry.instance(consumer, data, parameters, light, axis, time, speed, offset);
+        // Only the exact, read-only Catnip template accepted above is
+        // eligible. The owner is replaced when Create rebuilds the mesh.
+        boolean retain = ClientRenderOptions.residentMeshes;
+        if (retain && homelab$uploaded != data) {
+            homelab$resident = MetalGeometry.retainTemplate(data);
+            homelab$uploaded = data;
+        }
+        return MetalGeometry.instance(consumer, data, retain ? homelab$resident : null,
+            parameters, light, axis, time, speed, offset);
     }
 
     @Override

@@ -91,10 +91,55 @@ final class MachineDispatchCheck {
         var steps = calls(direct);
         require(steps.containsAll(List.of("frameId","supportsVisualization","isShaderPackInUse",
             "isActive","homelab$stress","getLoadedCount","getLightColor","getRenderTime",
-            "getSpeed","getRotationOffsetForPosition","homelab$instance")));
+            "getSpeed","homelab$rotationPlan","getRotationOffsetForPosition","homelab$instance")));
         require(Collections.frequency(steps,"homelab$instance")==1);
         System.out.println("PASS repeated kinetic dispatch, live animation and fallback guards");
     }
+    // The cached rotation constants must depend only on state and position.
+    // Check both inherited entity offset implementations and stock block axes.
+    static void verifyRotationPlans() throws Exception {
+        String axis = "Lnet/minecraft/core/Direction$Axis;";
+        String pos = "Lnet/minecraft/core/BlockPos;", vec = "Lnet/minecraft/core/Vec3i;";
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String relays = root+"kinetics/simpleRelays/", motor = root+"kinetics/motor/";
+        var readAxis = method(kinetic+"Renderer","getRotationAxisOf","(L"+kinetic+";)"+axis);
+        require(calls(readAxis).equals(List.of("getBlockState","getBlock","getBlockState","getRotationAxis")));
+        var readOffset = method(kinetic+"Renderer","getRotationOffsetForPosition","(L"+kinetic+";"+pos+axis+")F");
+        require(calls(readOffset).equals(List.of("getBlockState","rotationOffset","getRotationAngleOffset")));
+        require(calls(method(kinetic+"Visual","rotationOffset","("+state+axis+vec+")F"))
+            .equals(List.of("shouldOffset","isLargeCog")));
+        require(calls(method(kinetic+"Visual","shouldOffset","("+axis+vec+")Z"))
+            .equals(List.of("getX","getY","getZ")));
+        var base = method(kinetic,"getRotationAngleOffset","("+axis+")I");
+        require(base.instructions.size()==2 && base.instructions.getFirst().getOpcode()==Opcodes.ICONST_0
+            && base.instructions.getLast().getOpcode()==Opcodes.IRETURN);
+        for (String entry : List.of(motor+"CreativeMotorBlockEntity",relays+"BracketedKineticBlockEntity")) {
+            while (!entry.equals(kinetic)) {
+                ClassNode cls = new ClassNode();
+                new ClassReader(entry).accept(cls,ClassReader.SKIP_CODE);
+                require(cls.methods.stream().noneMatch(m -> m.name.equals("getRotationAngleOffset")));
+                entry = cls.superName;
+            }
+        }
+        String rotation = "("+state+")"+axis;
+        require(calls(method(motor+"CreativeMotorBlock","getRotationAxis",rotation))
+            .equals(List.of("getValue","getAxis")));
+        require(calls(method(relays+"AbstractShaftBlock","getRotationAxis",rotation))
+            .equals(List.of("getValue")));
+        for (String child : List.of("ShaftBlock","CogWheelBlock","AbstractSimpleShaftBlock")) {
+            ClassNode cls = new ClassNode();
+            new ClassReader(relays+child).accept(cls,0);
+            require(cls.methods.stream().noneMatch(m -> m.name.equals("getRotationAxis")));
+            for (var m : cls.methods) for (var i : m.instructions)
+                if (i instanceof FieldInsnNode f && f.getOpcode()==Opcodes.PUTFIELD && f.name.equals("isLarge"))
+                    require(m.name.equals("<init>"));
+        }
+        var plan = method(mix+"KineticPoseCacheMixin","homelab$rotationPlan",
+            "("+state+pos+")Lcom/nowcent/homelab/minecraftclient/performance/RotationPlan;");
+        require(calls(plan).containsAll(List.of("getClass","getBlock","getRotationAxisOf","getRotationOffsetForPosition")));
+        System.out.println("PASS stock Create rotation plans, inherited phase, immutable inputs and live speed");
+    }
+
     // The repeated-layer lookup relies on the graph and affinity table
     // sharing one lifetime. Fail closed on changes to Iris' ordering path.
     static void verifyIrisLayers() throws Exception {
@@ -125,6 +170,7 @@ final class MachineDispatchCheck {
 
     public static void main(String[] args0) throws Exception {
         verifyRenderDispatch();
+        verifyRotationPlans();
         verifyIrisLayers();
         var tick = method(pipe,"tickFlowProgress","(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V");
         for (String wrapper : List.of("spawnParticles","spawnSplashOnRim")) {

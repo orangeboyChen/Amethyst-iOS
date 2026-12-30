@@ -15,7 +15,7 @@ static int compare(const int *jobs, int count, const float *state, const int *da
         const int *job = jobs + k * 8;
         for (int i = 0; i < job[2]; ++i) geoVertex(job, state, data, cpu, i);
     }
-    if (!homelabComputeGeometry(jobs, count, state, StateCount, data, dataCount, gpu, Bytes)) {
+    if (!homelabComputeGeometry(jobs, count, state, StateCount, data, dataCount, gpu, Bytes, NULL, 0)) {
         fprintf(stderr, "Metal dispatch failed on round %d\n", round);
         return 1;
     }
@@ -23,6 +23,24 @@ static int compare(const int *jobs, int count, const float *state, const int *da
         if (gpu[i] == cpu[i]) continue;
         fprintf(stderr, "Round %d byte %d expected %08x got %08x\n", round, 4*i, cpu[i], gpu[i]);
         return 1;
+    }
+    if (count==4 && (round==0 || round==1 || round==36)) {
+        // Clear the staged copy so an accidental choice of the ordinary
+        // vertex source cannot produce a false match.
+        int mixed[32], staged[DataCount];
+        int *pool = homelabGeometryAllocate(sizeof(staged));
+        if (!pool) return 30;
+        memcpy(pool,data,sizeof(staged));
+        memcpy(staged,data,sizeof(staged));
+        memset(staged+200,0,(DataCount-200)*4);
+        memcpy(mixed,jobs,sizeof(mixed));
+        mixed[4] |= INT32_MIN;
+        mixed[28] |= INT32_MIN;
+        for (int i=0; i<Bytes/4; ++i) gpu[i]=0x723c1200u ^ (uint32_t)(round*10000+i);
+        if (!homelabComputeGeometry(mixed,count,state,StateCount,staged,DataCount,gpu,Bytes,pool,DataCount)
+                || memcmp(cpu,gpu,Bytes)) return 31;
+        if (!homelabGeometryRelease(pool)) return 32;
+        puts("PASS Metal resident machine and animal data with streamed items and glyphs");
     }
     // Exercise JNI-style subranges of one allocation and a nonzero
     // output base. Preserve both guard pages and interleaved mod vertices.
@@ -44,7 +62,7 @@ static int compare(const int *jobs, int count, const float *state, const int *da
             geometryRange(draw, Bytes + 257, &offset) ||
             homelabGeometryRelease(draw)) return 21;
         if (!homelabComputeGeometry((int *)input, count, (float *)(input+256), StateCount,
-            (int *)(input+1280), dataCount, draw, Bytes) || memcmp(draw, cpu, Bytes)) return 22;
+            (int *)(input+1280), dataCount, draw, Bytes, NULL, 0) || memcmp(draw, cpu, Bytes)) return 22;
         for (int i=0; i<256; ++i)
             if (base[i] != 0xda || base[Bytes+256+i] != 0xda) return 23;
         if (!homelabGeometryRelease(base) || homelabGeometryRelease(base) ||
@@ -105,7 +123,7 @@ static int replay(int count) {
     memset(ref,0x5a,bytes);
     for (int i=0;i<count;++i)
         for (int v=0;v<jobs[8*i+2];v++) geoVertex(jobs+8*i,s,data,ref,v);
-    GeometryWork work = {jobs,data,s,cpu,count,total};
+    GeometryWork work = {jobs,data,s,cpu,count,total,NULL};
     // Model a reusable JNI allocation with disjoint, aligned subranges.
     size_t stateAt = (count*32+255) & ~255;
     size_t dataAt = (stateAt+count*37*4+255) & ~(size_t)255;
@@ -124,9 +142,9 @@ static int replay(int count) {
             uint64_t start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
             if (which == 2) {
                 if (!homelabComputeGeometry((int *)input,count,(float *)(input+stateAt),count*37,
-                        (int *)(input+dataAt),total*9,shared,bytes)) return 26;
+                        (int *)(input+dataAt),total*9,shared,bytes,NULL,0)) return 26;
             } else if (which == 1) {
-                if (!homelabComputeGeometry(jobs,count,s,count*37,data,total*9,gpu,bytes)) return 11;
+                if (!homelabComputeGeometry(jobs,count,s,count*37,data,total*9,gpu,bytes,NULL,0)) return 11;
             } else geometryParallel(&work);
             if (j>=0) times[which][j] = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-start;
         }

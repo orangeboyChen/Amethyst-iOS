@@ -100,6 +100,9 @@ final class NativePoseCheck {
 
     private static void machineRuns() {
         Random rnd = new Random(51);
+        int token = MeshBatch.retainTemplate(DATA);
+        if (token >= 0 || MeshBatch.retainTemplate(new int[35]) != 0)
+            throw new AssertionError("Invalid template registration");
         for (int stride : new int[]{32,36}) for (int n=2; n<=64; n++) {
             int[] jobs = new int[8*n];
             int flags = stride | (9+n%3)<<7;
@@ -126,6 +129,13 @@ final class NativePoseCheck {
                 jobs[k*8+5]=LIGHT-16*(k%16);
             }
             jobs[7] |= (n-1)<<16;
+            jobs[4] = token;
+            if (!MeshBatch.geometry(jobs,n,states,states.length,DATA,0,actual)
+                    || expected.mismatch(actual)!=-1) throw new AssertionError("Resident machine run " + n);
+            jobs[4] = -1;
+            if (MeshBatch.geometry(jobs,n,states,states.length,DATA,0,actual))
+                throw new AssertionError("Resident range outside arena");
+            jobs[4] = 0;
             if (!MeshBatch.geometry(jobs,n,states,states.length,DATA,36,actual)
                     || expected.mismatch(actual)!=-1) throw new AssertionError("Run mismatch " + n);
             actual.putInt(0,GUARD);
@@ -301,6 +311,13 @@ final class NativePoseCheck {
             for (int i=0; i<draws; i++) jobs[8*i*bones+4]=0;
             if (!MeshBatch.geometry(jobs,count,poses,poses.length,vertices,words,actual)
                     || !expected.equals(actual)) throw new AssertionError("Shared animals");
+            int token = MeshBatch.retainTemplate(Arrays.copyOf(vertices,words));
+            if (token >= 0) throw new AssertionError("Missing resident animal template");
+            for (int i=0; i<draws; i++) jobs[8*i*bones+4]=token;
+            actual.putInt(0,GUARD);
+            if (!MeshBatch.geometry(jobs,count,poses,poses.length,vertices,0,actual)
+                    || !expected.equals(actual)) throw new AssertionError("Resident animals");
+            for (int i=0; i<draws; i++) jobs[8*i*bones+4]=0;
             actual.putInt(0,GUARD);
             if (MeshBatch.geometry(jobs,count,poses,poses.length,vertices,words-1,actual)
                     || actual.getInt(0)!=GUARD) throw new AssertionError("Truncated animal template");
@@ -325,6 +342,10 @@ final class NativePoseCheck {
         groups();
         compound();
         sharedAnimals();
+        int[] large = new int[65536*9];
+        if (MeshBatch.retainTemplate(large) >= 0 || MeshBatch.retainTemplate(large) != 0)
+            throw new AssertionError("Resident capacity fallback");
+        System.out.println("PASS resident machine and animal geometry, bad offsets and arena exhaustion");
         float half = (float)(Math.PI/2);
         float[] edges = {0, -0f, .00001f, half, half-.0001f, half+.0001f, -half, 2*half, -2*half, 4*half};
         for (boolean trusted : new boolean[]{false, true}) {

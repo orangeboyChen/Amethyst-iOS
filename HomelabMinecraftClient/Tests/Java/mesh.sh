@@ -8,6 +8,10 @@ clang -O3 -dynamiclib -ISources/Runtime -I"$JAVA_HOME/include" -I"$JAVA_HOME/inc
 #include "MeshBatch.h"
 #include "RemoteMotion.h"
 #include "GeometryBatch.h"
+JNIEXPORT jint JNICALL Java_MeshBatch_retainTemplate(JNIEnv *env, jclass cls, jintArray vertices) {
+    allocateGeometry = malloc;
+    return geometryRetainTemplate(env, cls, vertices);
+}
 JNIEXPORT jboolean JNICALL Java_MeshBatch_geometry(JNIEnv *env, jclass cls, jintArray jobs, jint count,
         jfloatArray state, jint floats, jintArray data, jint words, jobject output) {
     return geometryBatch(env, cls, jobs, count, state, floats, data, words, output);

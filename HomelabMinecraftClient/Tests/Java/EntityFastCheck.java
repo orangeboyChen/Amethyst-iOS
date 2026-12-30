@@ -301,6 +301,43 @@ public final class EntityFastCheck {
         System.out.println("PASS read-only entity iteration, movement predicate and 5000 inclusive block traversals");
     }
 
+    private static void dryFootprint() throws Exception {
+        var footprint = new com.nowcent.homelab.minecraftclient.performance.CollisionSection.DryFootprint();
+        Random r = new Random(52);
+        for (int k=0; k<50000; k++) {
+            int x=r.nextInt(64)-32, y=r.nextInt(64)-32, z=r.nextInt(64)-32;
+            footprint.set(x,y,z,2,3,2);
+            double a=x-.5+r.nextDouble()*2, b=y-.5+r.nextDouble()*3, c=z-.5+r.nextDouble()*2;
+            var box = new AABB(a,b,c,a+.75,b+1.5,c+.75);
+            var d=box.deflate(.001);
+            boolean expected = Math.floor(d.minX)>=x && Math.ceil(d.maxX)<=x+2
+                && Math.floor(d.minY)>=y && Math.ceil(d.maxY)<=y+3
+                && Math.floor(d.minZ)>=z && Math.ceil(d.maxZ)<=z+2;
+            if (footprint.covers(box)!=expected) throw new AssertionError("footprint "+box);
+        }
+        String base = "net/minecraft/world/entity/";
+        for (String mob: List.of("animal/Cow","animal/Sheep","animal/Chicken","animal/Pig","item/ItemEntity")) {
+            String type=base+mob;
+            while (!type.equals(base+"Entity")) {
+                var klass = new org.objectweb.asm.tree.ClassNode();
+                new org.objectweb.asm.ClassReader(type).accept(klass,0);
+                if (klass.methods.stream().anyMatch(m -> Set.of("isInFluidType","updateFluidHeightAndDoFluidPushing",
+                        "updateInWaterStateAndDoWaterCurrentPushing","updateInWaterStateAndDoFluidPushing").contains(m.name)))
+                    throw new AssertionError("Fluid override on "+type);
+                type=klass.superName;
+            }
+        }
+        var node = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(base+"Entity").accept(node,0);
+        var method=node.methods.stream().filter(m -> m.name.equals("updateInWaterStateAndDoFluidPushing"))
+            .findFirst().orElseThrow();
+        var calls=new ArrayList<String>();
+        for (var i: method.instructions) if (i instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.name);
+        if (!calls.subList(0,4).equals(List.of("clear","clear","updateInWaterStateAndDoWaterCurrentPushing","isInFluidType")))
+            throw new AssertionError("Fluid resets changed "+calls);
+        System.out.println("PASS 50000 dry footprint bounds, five inherited fluid paths and both height map resets");
+    }
+
     public static void main(String[] args) throws Exception {
         movementQueries();
         normalMobSteps();
@@ -308,6 +345,7 @@ public final class EntityFastCheck {
         palette();
         frost();
         eyeFluidOrder();
+        dryFootprint();
         targets();
         slots();
         sections();

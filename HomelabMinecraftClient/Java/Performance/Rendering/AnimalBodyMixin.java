@@ -34,6 +34,8 @@ abstract class AnimalBodyMixin {
     @Unique private int homelab$boneCount;
     @Unique private final int[][] homelab$adultMeshes = new int[16][];
     @Unique private int[] homelab$template;
+    @Unique private Integer homelab$resident;
+    @Unique private boolean homelab$uploaded;
 
     // Only the adult branch uses a single parent for both lists. Validate
     // everything before reserving vertices, so a rejected rig draws once.
@@ -88,9 +90,16 @@ abstract class AnimalBodyMixin {
                 at += mesh.length;
             }
             homelab$template = joined;
+            homelab$uploaded = false;
+            homelab$resident = null;
+        }
+        boolean retain = reuse && ClientRenderOptions.residentMeshes;
+        if (retain && !homelab$uploaded) {
+            homelab$resident = MetalGeometry.retainTemplate(homelab$template);
+            homelab$uploaded = true;
         }
         if (!MetalGeometry.rig(consumer, pose, homelab$rig, homelab$adultMeshes, n, words,
-                reuse ? homelab$template : null, light, overlay, ColorARGB.toABGR(color),
+                reuse ? homelab$template : null, retain ? homelab$resident : null, light, overlay, ColorARGB.toABGR(color),
                 ((PoseAccess)(Object)pose).homelab$trustedNormals())) return;
         if (homelab$trace) {
             if (words > n*216) homelab$multi++;

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include "GeometryWorkers.h"
+#include <stdatomic.h>
 
 static void *(*allocateGeometry)(size_t);
 static bool (*releaseGeometry)(void *);
@@ -19,7 +20,34 @@ static jboolean JNICALL geometryRelease(JNIEnv *env, jclass cls, jlong pointer) 
 }
 
 static bool (*computeGeometry)(const int32_t *, int, const float *, int,
-                               const int32_t *, int, void *, int);
+                               const int32_t *, int, void *, int, const int32_t *, int);
+
+// Process-lifetime, append-only storage shared by all geometry submissions.
+// A negative vertex offset selects this table. No Java pointers survive JNI.
+// Never evict a range while a BufferBuilder or Metal command can reference it.
+// On exhaustion, new templates keep using ordinary per-batch data.
+enum { templateCapacity = 1 << 20 };
+static jint *geometryTemplates;
+static atomic_int geometryTemplateWords;
+static atomic_flag geometryPublishing = ATOMIC_FLAG_INIT;
+
+static jint JNICALL geometryRetainTemplate(JNIEnv *env, jclass cls, jintArray vertices) {
+    if (!vertices || !allocateGeometry) return 0;
+    int size = (*env)->GetArrayLength(env, vertices);
+    if (size < 36 || size % 36 || size > 65536*9 ||
+        atomic_flag_test_and_set_explicit(&geometryPublishing, memory_order_acquire)) return 0;
+    int start = atomic_load(&geometryTemplateWords), result = 0;
+    if (!geometryTemplates) geometryTemplates = allocateGeometry(templateCapacity*sizeof(jint));
+    if (geometryTemplates && start <= templateCapacity - size) {
+        (*env)->GetIntArrayRegion(env, vertices, 0, size, geometryTemplates + start);
+        if (!(*env)->ExceptionCheck(env)) {
+            atomic_store(&geometryTemplateWords, start + size);
+            result = INT32_MIN + start;
+        }
+    }
+    atomic_flag_clear_explicit(&geometryPublishing, memory_order_release);
+    return result;
+}
 
 // Column-major affine products in the order used by non-fused JOML.
 // Work on the private submission copy, before either CPU or Metal reads it.
@@ -155,12 +183,15 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
     (*env)->GetFloatArrayRegion(env, params, 0, floats, states);
     if (words) (*env)->GetIntArrayRegion(env, vertices, 0, words, data);
     if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
+    int available = atomic_load(&geometryTemplateWords);
+    const jint *resident = available ? geometryTemplates : NULL;
+    int residentJobs = 0;
     enum { geometryKinds = 5 };
     int end = 0, mask = 0, total = 0, stateEnd = 0, parts = 0, spindles = 0;
     for (int i = 0; i < count; i++) {
         jint *job = jobs + 8*i;
         int kind = job[0], n = job[2], s = job[3], v = job[4], flags = job[7];
-        if (kind < 0 || kind >= geometryKinds || n < 4 || n > 65536 || n%4 || s < 0 || s > floats || v < 0 ||
+        if (kind < 0 || kind >= geometryKinds || n < 4 || n > 65536 || n%4 || s < 0 || s > floats ||
             job[1] < end || job[1]%4 || (kind == 2 && n != 4)) return JNI_FALSE;
         unsigned run = kind == 0 ? (unsigned)flags >> 16 : 0;
         unsigned mode = kind == 0 ? ((unsigned)flags & 0xffff) >> 7 : 0;
@@ -168,11 +199,19 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
         if (mode == 8 || mode > 11 || s < stateEnd) return JNI_FALSE;
         int stride = kind == 2 ? 28 : kind == 4 ? 32 : (kind == 0 ? (flags & 63) : 36);
         if (kind == 0 && stride != 32 && stride != 36) return JNI_FALSE;
+        int limit = words;
+        if (v < 0) {
+            if ((kind != 0 && kind != 3) || !resident) return JNI_FALSE;
+            limit = available;
+            v &= INT32_MAX;
+            if (v % 36) return JNI_FALSE;
+            residentJobs++;
+        }
         // State records are appended in draw order. Never allow a later
         // composition to overwrite a previously validated shade count.
         stateEnd = s + (kind == 0 ? 37 : kind == 1 ? 25 : kind == 2 ? 26 : kind == 4 ? 16 : 30);
         if (job[1] > bytes - n*stride || stateEnd > floats
-                || v > words - (kind == 2 ? 0 : kind == 1 ? n/4*34 : kind == 4 ? n*5 : n*9)) return JNI_FALSE;
+                || v > limit - (kind == 2 ? 0 : kind == 1 ? n/4*34 : kind == 4 ? n*5 : n*9)) return JNI_FALSE;
         // One parent pose, up to 16 ordered bones. Modes 6/7 encode the
         // number of bones and cubes in the otherwise unused UV offsets.
         // Validate all spans before expanding or touching the output buffer.
@@ -279,14 +318,14 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
     // Parallel CPU slices beat a synchronous GPU round trip for 20k-82k vertices.
     // The separate GPU-resident terrain pass never takes this route.
     bool gpu = computeGeometry && total >= metalThreshold &&
-        computeGeometry(jobs, count, states, floats, data, words, out, end);
+        computeGeometry(jobs, count, states, floats, data, words, out, end, residentJobs ? resident : NULL, residentJobs ? available : 0);
     if (!gpu && total >= 8192) {
-        GeometryWork work = {jobs, data, states, out, count, total};
+        GeometryWork work = {jobs, data, states, out, count, total, resident};
         geometryParallel(&work);
     } else if (!gpu) {
         for (int i = 0; i < count; i++) {
             const jint *job = jobs + 8*i;
-            for (int v = 0; v < job[2]; v++) geoVertex(job, states, data, out, v);
+            for (int v = 0; v < job[2]; v++) geoVertex(job, states, job[4] < 0 ? resident : data, out, v);
         }
     }
     static unsigned reported[2];
@@ -299,6 +338,13 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
         static unsigned partCount, spindleCount;
         partCount += parts;
         spindleCount += spindles;
+        static unsigned residentDraws;
+        if (residentJobs) {
+            unsigned before = residentDraws;
+            residentDraws += residentJobs;
+            if (before / 25000 != residentDraws / 25000 || !before)
+                fprintf(stderr, "[Geometry] resident jobs=%u storedBytes=%d\n", residentDraws, available*4);
+        }
         static uint64_t last, cost[2];
         static unsigned calls[2], counts[2][geometryKinds];
         uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);

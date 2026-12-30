@@ -105,6 +105,12 @@ Adult animal models reuse their ordered parts and share local cube vertices with
 
 The entity section query uses a read-only traversal of the backing list with the original fail-fast iterator semantics. Small client mob and dropped item moves check fire and lava in loaded cells in the same order as the game stream. The game supplies the predicate and still performs every movement and collision response. Use `-Dhomelab.disableEntityQueries=true` to compare the original queries.
 
+The native geometry bridge can keep repeated Catnip meshes and adult animal vertices in an append-only 4 MiB shared Metal buffer for the lifetime of the client. The CPU workers and the Metal kernel can read the same static data alongside streamed vertices. Live poses, phase, light and tint travel with the current commands. A replacement template gets a new range. If shared allocation fails or the table fills, new templates use ordinary batch uploads. This still produces vertices for Iris. It does not replace the final Iris draw pass. Use `-Dhomelab.disableResidentMeshes=true` to compare per-batch uploads.
+
+Standard shafts, motors and gears remember the axis and rotation offset on the individual block entity. Replacing its block state or position invalidates both. Speed and the animation clock stay live. Use `-Dhomelab.disableRotationPlans=true` to recompute these inputs on each draw.
+
+For repeated water checks on ordinary dropped items and supported livestock, the client remembers a previous single-section bounding range. It rechecks live fluid data after the game clears both height maps. Wet transitions, passengers and active sublevels keep the original path. Use `-Dhomelab.disableDryFootprints=true` to disable this shortcut.
+
 The default item path packs plain faces directly into unused batch storage. Only a complete list reserves output vertices. Tinted faces, glint writers, custom quads and nonstandard lists keep their existing rendering paths. Use `-Dhomelab.disablePlainItems=true` for comparisons.
 
 Adult cows, sheep, pigs and chickens can submit their head and body in one native batch. The client checks each bone and its ordered cube identities before drawing. Up to 16 bones can share a parent pose, with up to eight complete cubes per bone. Native code validates the ranges and composes each live local pose before the existing CPU or Metal backend consumes the jobs. Babies, modified parts with children, scaled parts and unsupported models keep the regular traversal. Use `-Dhomelab.disableAnimalRig=true` to disable this optimization.

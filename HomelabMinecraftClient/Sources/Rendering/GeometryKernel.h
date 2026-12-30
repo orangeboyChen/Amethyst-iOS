@@ -46,7 +46,7 @@ static inline void geoVertex(GEO const int *job, GEO const float *states, GEO co
         return;
     }
     bool item = kind == 1, cube = kind == 3;
-    GEO const int *base = data + job[4];
+    GEO const int *base = data + (job[4] & 0x7fffffff);
     GEO const int *v = base + (item ? i/4*34 + (i%4)*8 : i*9);
     float x = GEO_FLOAT(v[0]), y = GEO_FLOAT(v[1]), z = GEO_FLOAT(v[2]);
     for (int k = 0; k < 3; k++)
@@ -117,10 +117,11 @@ kernel void homelabGeometry(device const int *jobs [[buffer(0)]],
                              device const float *states [[buffer(1)]],
                              device const int *data [[buffer(2)]],
                              device uint *output [[buffer(3)]],
+                             device const int *resident [[buffer(4)]],
                              uint group [[threadgroup_position_in_grid]],
                              uint lane [[thread_index_in_threadgroup]]) {
     device const int *job = jobs + group*8;
-    for (int i = int(lane); i < job[2]; i += 64) geoVertex(job,states,data,output,i);
+    for (int i = int(lane); i < job[2]; i += 64) geoVertex(job,states,job[4] < 0 ? resident : data,output,i);
 }
 #endif
 #undef GEO

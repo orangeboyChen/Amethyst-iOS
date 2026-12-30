@@ -18,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.Fluids;
@@ -214,6 +216,50 @@ abstract class EntitySupportMixin {
         ci.cancel();
     }
 
+    @Unique private CollisionSection.DryFootprint homelab$footprint;
+    @Unique private static int homelab$fluidHits, homelab$fluidChecks;
+    @Shadow protected boolean wasTouchingWater;
+
+    // Vanilla and NeoForge have already cleared both fluid-height maps.
+    // Re-read the entire previous footprint through the live FULL chunk
+    // route. Only unchanged dry bounds or subsets can take the short path.
+    @Inject(method = "updateInWaterStateAndDoFluidPushing()Z", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;updateInWaterStateAndDoWaterCurrentPushing()V"),
+        cancellable = true, require = 1, allow = 1)
+    private void homelab$repeatDry(CallbackInfoReturnable<Boolean> ci) {
+        var f = homelab$footprint;
+        if (!ClientRenderOptions.dryFootprints || f == null || wasTouchingWater) return;
+        Entity entity = (Entity)(Object)this;
+        if (!(entity.level() instanceof ClientLevel level) || level.getClass() != ClientLevel.class
+                || entity.isPassenger() || level.isDebug()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != level || !mc.isSameThread() || !f.covers(entity.getBoundingBox())) return;
+        var container = SubLevelContainer.getContainer(level);
+        if (container == null || container.getLoadedCount() != 0) return;
+        int cx = f.x >> 4, cz = f.z >> 4;
+        var getter = level.getChunkForCollisions(cx, cz);
+        if (!(getter instanceof LevelChunk chunk) || chunk.getClass() != LevelChunk.class
+                || chunk.getLevel() != level || chunk.getPos().x != cx || chunk.getPos().z != cz) return;
+        int index = chunk.getSectionIndex(f.y);
+        if (index < 0 || index >= chunk.getSections().length) return;
+        var section = chunk.getSection(index);
+        if (section.getClass() != LevelChunkSection.class) return;
+        if (!section.hasOnlyAir() && !((CollisionSection)section.getStates()).homelab$dry(
+                f.x & 15, f.y & 15, f.z & 15, f.width, f.height, f.depth)) return;
+        if (homelab$traceDry) {
+            if ((homelab$fluidHits & 127) == 0) {
+                for (int y=f.y; y<f.y+f.height; y++) for (int z=f.z; z<f.z+f.depth; z++)
+                    for (int x=f.x; x<f.x+f.width; x++)
+                        if (level.getFluidState(new BlockPos(x,y,z)) != Fluids.EMPTY.defaultFluidState())
+                            throw new AssertionError("Dry footprint mismatch");
+                homelab$fluidChecks++;
+            }
+            if (++homelab$fluidHits % 5000 == 0)
+                System.err.println("[Collision] dry reuse=" + homelab$fluidHits + " checked=" + homelab$fluidChecks);
+        }
+        ci.setReturnValue(false);
+    }
+
     // NeoForge's no-arg scan writes only when it finds fluid. Keep the outer
     // water/eye checks, map resets and mod callbacks, even when leaving water.
     @Inject(method = "updateFluidHeightAndDoFluidPushing()V", at = @At("HEAD"),
@@ -263,6 +309,14 @@ abstract class EntitySupportMixin {
             } else {
                 if (!((CollisionSection)section.getStates()).homelab$dry(x & 15, y & 15, z & 15, w, h, d)) return;
                 if (homelab$traceDry) homelab$dryNative++;
+            }
+        }
+        if (ClientRenderOptions.dryFootprints && CollisionSection.DRY != null) {
+            Class<?> type = entity.getClass();
+            if (type == ItemEntity.class || type == Cow.class || type == Sheep.class
+                    || type == Chicken.class || type == Pig.class) {
+                if (homelab$footprint == null) homelab$footprint = new CollisionSection.DryFootprint();
+                homelab$footprint.set(x,y,z,x1-x,y1-y,z1-z);
             }
         }
         if (homelab$traceDry) {

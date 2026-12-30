@@ -79,6 +79,7 @@
     "KineticEffectsAccess",
     "KineticStressAccess",
     "KineticPoseAccess",
+    "KineticPoseCacheMixin",
     "KineticRenderMixin",
     "CreateCacheMixin",
     "FlywheelCompatMixin",

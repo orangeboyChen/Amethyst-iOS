@@ -15,6 +15,7 @@ import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import com.nowcent.homelab.minecraftclient.performance.SectionLights;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import com.nowcent.homelab.minecraftclient.performance.KineticRotation;
+import com.nowcent.homelab.minecraftclient.performance.RotationPlan;
 import com.nowcent.homelab.minecraftclient.performance.MachineLoad;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.KineticDebugger;
@@ -59,6 +60,7 @@ abstract class KineticRenderMixin implements NativePart.Machine {
     @Shadow protected abstract SuperByteBuffer getRotatedModel(KineticBlockEntity entity, BlockState state);
 
     @Unique private static int homelab$direct, homelab$verified;
+    @Unique private static int homelab$planned, homelab$phaseChecks;
 
     // The first draw per renderer/state/frame must pass through renderSafe.
     // Large gears use a different two-part renderer and never enter this map.
@@ -105,8 +107,21 @@ abstract class KineticRenderMixin implements NativePart.Machine {
             homelab$verified++;
         }
         var entity = (KineticBlockEntity)be;
-        var axis = KineticBlockEntityRenderer.getRotationAxisOf(entity);
-        float offset = KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, pos, axis);
+        var plan = ClientRenderOptions.rotationPlans
+            ? ((RotationPlan.Source)entity).homelab$rotationPlan(state, pos) : null;
+        var axis = plan != null ? plan.axis : KineticBlockEntityRenderer.getRotationAxisOf(entity);
+        float offset = plan != null ? plan.offset
+            : KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, pos, axis);
+        if (homelab$profile && plan != null) {
+            if ((homelab$planned & 127) == 0) {
+                if (axis != KineticBlockEntityRenderer.getRotationAxisOf(entity)
+                        || offset != KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, pos, axis))
+                    throw new AssertionError("Kinetic rotation plan mismatch");
+                homelab$phaseChecks++;
+            }
+            if (++homelab$planned % 10000 == 0)
+                System.err.println("[Create] planned=" + homelab$planned + " checked=" + homelab$phaseChecks);
+        }
         var layer = last ? homelab$lastLayer : homelab$layers.get(state);
         var consumer = ClientRenderOptions.irisLayers && buffers instanceof NativePart.MachineBuffers source
             ? source.homelab$openLayer(layer) : null;

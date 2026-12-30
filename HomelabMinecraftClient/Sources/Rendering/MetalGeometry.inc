@@ -101,7 +101,8 @@ static id<MTLBuffer> geometryRange(const void *ptr, size_t bytes, NSUInteger *of
 }
 
 static bool runGeometry(const int32_t *jobs, int count, const float *states, int stateCount,
-                        const int32_t *data, int dataCount, void *output, int byteCount) {
+                        const int32_t *data, int dataCount, void *output, int byteCount,
+                            const int32_t *resident, int residentWords) {
     prepareGeometry();
     if (!geometryQueue || !geometryPipeline) return false;
 
@@ -133,12 +134,21 @@ static bool runGeometry(const int32_t *jobs, int count, const float *states, int
         if (i < 3 && sizes[i]) memcpy(geometryBuffers[i].contents, sources[i], sizes[i]);
     }
 
+    // The arena is already shared. Bind a valid dummy input for batches
+    // without resident templates. Never copy the whole arena per frame.
+    NSUInteger templateOffset = offsets[2];
+    id<MTLBuffer> templates = buffers[2];
+    if (residentWords) {
+        templates = geometryRange(resident, (size_t)residentWords * sizeof(int32_t), &templateOffset);
+        if (!templates) return false;
+    }
     id<MTLCommandBuffer> commands = [geometryQueue commandBuffer];
     id<MTLComputeCommandEncoder> encoder = [commands computeCommandEncoder];
     if (!encoder) return false;
     [encoder setComputePipelineState:geometryPipeline];
     for (unsigned i = 0; i < 4; ++i)
         [encoder setBuffer:buffers[i] offset:offsets[i] atIndex:i];
+    [encoder setBuffer:templates offset:templateOffset atIndex:4];
     [encoder dispatchThreadgroups:MTLSizeMake(count, 1, 1)
             threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
     [encoder endEncoding];
@@ -180,9 +190,11 @@ static bool runGeometry(const int32_t *jobs, int count, const float *states, int
 // JNI validates job ranges and releases pinned arrays before calling us.
 // Limit retained shared memory to 2 + 8 + 16 + 16 MiB. Outliers use the CPU.
 bool homelabComputeGeometry(const int32_t *jobs, int count, const float *states, int stateCount,
-                            const int32_t *data, int dataCount, void *output, int byteCount) {
+                            const int32_t *data, int dataCount, void *output, int byteCount,
+                            const int32_t *resident, int residentWords) {
     if (!jobs || count < 1 || count > 65536 || !states || stateCount < 1 || stateCount > (2 << 20)
         || dataCount < 0 || dataCount > (4 << 20) || (dataCount && !data)
+        || residentWords < 0 || residentWords > (1<<20) || (residentWords && !resident)
         || !output || byteCount < 1 || byteCount > (16 << 20)) return false;
 #if !HOMELAB_GEOMETRY_TEST
     if ([NSThread isMainThread]) return false;
@@ -191,7 +203,7 @@ bool homelabComputeGeometry(const int32_t *jobs, int count, const float *states,
     if (atomic_flag_test_and_set_explicit(&busy, memory_order_acquire)) return false;
     bool ok;
     @autoreleasepool {
-        ok = runGeometry(jobs, count, states, stateCount, data, dataCount, output, byteCount);
+        ok = runGeometry(jobs, count, states, stateCount, data, dataCount, output, byteCount, resident, residentWords);
     }
     atomic_flag_clear_explicit(&busy, memory_order_release);
     return ok;

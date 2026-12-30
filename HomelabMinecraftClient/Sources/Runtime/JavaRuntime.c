@@ -130,10 +130,11 @@ int runGame(int argc, char **argv, int count, char **flags, const char *target, 
     allocateGeometry = dlsym(RTLD_DEFAULT, "homelabGeometryAllocate");
     releaseGeometry = dlsym(RTLD_DEFAULT, "homelabGeometryRelease");
     JNINativeMethod storage[] = {
+        {"retainTemplate", "([I)I", (void *)geometryRetainTemplate},
         {"allocate", "(I)J", (void *)geometryAllocate},
         {"release", "(J)Z", (void *)geometryRelease}
     };
-    if ((*env)->RegisterNatives(env, mesh, storage, 2) != JNI_OK) goto fail;
+    if ((*env)->RegisterNatives(env, mesh, storage, 3) != JNI_OK) goto fail;
     JNINativeMethod geometry = {"geometry", "([II[FI[IILjava/nio/ByteBuffer;)Z", (void *)geometryBatch};
     if ((*env)->RegisterNatives(env, mesh, &geometry, 1) != JNI_OK) goto fail;
     jclass biome = (*env)->FindClass(env, "BiomeCorner");

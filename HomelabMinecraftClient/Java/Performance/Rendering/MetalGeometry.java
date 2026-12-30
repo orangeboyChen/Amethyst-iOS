@@ -31,6 +31,28 @@ public final class MetalGeometry {
     }
 
     private static final MethodHandle submit = lookup();
+    private static final MethodHandle retain = templateBridge();
+
+    private static MethodHandle templateBridge() {
+        if (submit == null) return null;
+        try {
+            var bridge = ClassLoader.getSystemClassLoader().loadClass("MeshBatch");
+            return MethodHandles.publicLookup().findStatic(bridge, "retainTemplate",
+                MethodType.methodType(int.class, int[].class));
+        } catch (ReflectiveOperationException unavailable) { return null; }
+    }
+
+    // Only called on first use or template replacement. A zero result
+    // leaves the draw on the ordinary per-batch upload path.
+    public static Integer retainTemplate(int[] vertices) {
+        if (retain == null) return null;
+        try {
+            int token = (int)retain.invokeExact(vertices);
+            return token < 0 ? Integer.valueOf(token) : null;
+        } catch (RuntimeException | Error e) { throw e; }
+        catch (Throwable e) { throw new IllegalStateException("Template upload failed", e); }
+    }
+
     private static final ArrayDeque<MetalGeometry> pool = new ArrayDeque<>();
     // A busy machine layer can exceed the small pool on every frame. Keep
     // up to two large scratch sets without letting all twelve grow to that size.
@@ -98,9 +120,9 @@ public final class MetalGeometry {
         return true;
     }
 
-    // Reuse a Catnip template only inside the same open vertex buffer.
+    // Prefer a resident Catnip mesh. Uncached templates use the open batch.
     // Draw order, output ranges, parent poses and lighting stay independent.
-    public static boolean instance(VertexConsumer consumer, int[] vertices, float[] state, int light,
+    public static boolean instance(VertexConsumer consumer, int[] vertices, Integer resident, float[] state, int light,
                                    int axis, float time, float speed, float offset) {
         if (DefaultVertexFormat.NEW_ENTITY.getVertexSize() != 36 || DefaultVertexFormat.BLOCK.getVertexSize() != 32
                 || axis < 0 || axis > 2 || !Float.isFinite(time) || !Float.isFinite(speed)
@@ -145,8 +167,11 @@ public final class MetalGeometry {
             batch.runEnd = offsetBytes + stride*n;
             batch.runNext = batch.count;
         } else {
-            if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
-            Integer saved = batch.templates.get(vertices);
+            Integer saved = resident;
+            if (saved == null) {
+                if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
+                saved = batch.templates.get(vertices);
+            }
             if (!batch.add(consumer, 0, n, length+3, saved == null ? vertices.length : 0,
                            light, -1, flags)) return false;
             int j = (batch.count-1)*8;
@@ -324,27 +349,27 @@ public final class MetalGeometry {
     public static boolean body(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
                                int[][] meshes, int first, int end, int light, int overlay, int color,
                                boolean trusted) {
-        return packBody(consumer, pose, pieces, null, meshes, first, end, (end-first)*216, null,
+        return packBody(consumer, pose, pieces, null, meshes, first, end, (end-first)*216, null, null,
             light, overlay, color, trusted);
     }
 
     public static boolean rig(VertexConsumer consumer, PoseStack.Pose pose, ModelPart[] rig,
-                              int[][] meshes, int n, int words, int[] template, int light, int overlay, int color, boolean trusted) {
-        return packBody(consumer, pose, null, rig, meshes, 0, n, words, template, light, overlay, color, trusted);
+                              int[][] meshes, int n, int words, int[] template, Integer resident, int light, int overlay, int color, boolean trusted) {
+        return packBody(consumer, pose, null, rig, meshes, 0, n, words, template, resident, light, overlay, color, trusted);
     }
 
     private static boolean packBody(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
-                                    ModelPart[] rig, int[][] meshes, int first, int end, int words, int[] template,
+                                    ModelPart[] rig, int[][] meshes, int first, int end, int words, int[] template, Integer resident,
                                     int light, int overlay, int color, boolean trusted) {
         int n = end - first;
         MetalGeometry batch = get(consumer, DefaultVertexFormat.NEW_ENTITY, 36);
         if (batch == null || n < 2 || n > 16 || batch.count > 4096-n
                 || batch.floats > 262144-n*36) return false;
         // Each animal has its own output and state span. Only the immutable
-        // local cube data can alias, and only within this open batch.
-        Integer saved = null;
-        if (template != null) {
-            if (template.length != words) return false;
+        // local cube data can alias within or across batches.
+        if (template != null && template.length != words) return false;
+        Integer saved = resident;
+        if (template != null && saved == null) {
             if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
             saved = batch.templates.get(template);
         }

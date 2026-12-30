@@ -9,6 +9,7 @@ typedef struct {
     const float *states;
     void *out;
     int count, vertices;
+    const int32_t *resident;
 } GeometryWork;
 
 // GCD schedules on the available cores. Subdivide larger batches further
@@ -26,7 +27,7 @@ static void geometrySlice(void *context, size_t lane) {
         const int32_t *job = work->jobs + 8*k;
         int limit = stop < job[2] ? stop : job[2];
         for (int i=start > 0 ? start : 0; i<limit; i++)
-            geoVertex(job, work->states, work->data, work->out, i);
+            geoVertex(job, work->states, job[4] < 0 ? work->resident : work->data, work->out, i);
         start -= job[2];
         stop -= job[2];
     }
