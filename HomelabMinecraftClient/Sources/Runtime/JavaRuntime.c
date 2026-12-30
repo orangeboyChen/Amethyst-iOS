@@ -109,6 +109,8 @@ int runGame(int argc, char **argv, int count, char **flags, const char *target, 
     jclass collisions = (*env)->FindClass(env, "CollisionScan");
     JNINativeMethod scan = {"first", "([JI[BIIIIIII)I", (void *)collisionFirst};
     if (!collisions || (*env)->RegisterNatives(env, collisions, &scan, 1) != JNI_OK) goto fail;
+    JNINativeMethod contact = {"contact", "([JI[JIIIIIIDDD)I", (void *)collisionContact};
+    if ((*env)->RegisterNatives(env, collisions, &contact, 1) != JNI_OK) goto fail;
     JNINativeMethod floorScan = {"floor", "([JI[BIIIII)Z", (void *)collisionFloor};
     if ((*env)->RegisterNatives(env, collisions, &floorScan, 1) != JNI_OK) goto fail;
     JNINativeMethod dry = {"dry", "([JI[BIIIIII)Z", (void *)collisionDry};

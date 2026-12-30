@@ -23,12 +23,14 @@ abstract class CollisionPaletteMixin<T> implements CollisionSection {
     @Unique private Palette<T> homelab$palette;
     @Unique private byte[] homelab$flags;
     @Unique private byte[] homelab$suffocation;
+    @Unique private long[] homelab$contacts;
 
     // Packet reads may repopulate the same palette in a different order.
     @Inject(method = "read", at = @At("HEAD"), require = 1)
     private void homelab$invalidate(CallbackInfo ci) {
         homelab$palette = null;
         homelab$flags = null;
+        homelab$contacts = null;
         homelab$suffocation = null;
     }
 
@@ -60,10 +62,62 @@ abstract class CollisionPaletteMixin<T> implements CollisionSection {
                     flags[i] |= 8;
             }
             homelab$flags = flags;
+            homelab$contacts = null;
             homelab$suffocation = null;
             homelab$palette = palette;
         }
         return true;
+    }
+
+    // Only these exact stock Create classes select geometry entirely by
+    // block state. Unknown shapes keep a zero count, forcing vanilla handling.
+    @Unique
+    private long[] homelab$buildContacts(Palette<T> palette) {
+        int n = homelab$flags.length, end = n+1;
+        long[] table = new long[end+6*n];
+        table[0] = n;
+        for (int i=0; i<n; ++i) {
+            table[i+1] = homelab$flags[i] & 7;
+            if (table[i+1] == 0) continue;
+            var state = (BlockState)palette.valueFor(i);
+            if (state.getClass() != BlockState.class || state.getBlock().hasDynamicShape()) continue;
+            if ((homelab$flags[i]&16) == 0) {
+                String name = state.getBlock().getClass().getName();
+                if (!name.equals("com.simibubi.create.content.kinetics.simpleRelays.CogWheelBlock")
+                        && !name.equals("com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock")
+                        && !name.equals("com.simibubi.create.content.kinetics.motor.CreativeMotorBlock")) continue;
+            }
+            var boxes = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs();
+            if (boxes.isEmpty() || boxes.size()>64 || end+6*boxes.size()>24833) continue;
+            if (end + boxes.size()*6 > table.length)
+                table = java.util.Arrays.copyOf(table, Math.max(2*table.length,end+boxes.size()*6));
+            table[i+1] |= ((long)end<<16) | (boxes.size()<<8);
+            // Preserve all six coordinates. Modded shapes may include small
+            // offsets outside the model grid, even on a standard machine.
+            for (var b : boxes) {
+                table[end++]=Double.doubleToRawLongBits(b.minX);
+                table[end++]=Double.doubleToRawLongBits(b.minY);
+                table[end++]=Double.doubleToRawLongBits(b.minZ);
+                table[end++]=Double.doubleToRawLongBits(b.maxX);
+                table[end++]=Double.doubleToRawLongBits(b.maxY);
+                table[end++]=Double.doubleToRawLongBits(b.maxZ);
+            }
+        }
+        return java.util.Arrays.copyOf(table,end);
+    }
+
+    @Override
+    public int homelab$contact(int x, int y, int z, int w, int h, int d, double left, double feet, double back) {
+        var current = data;
+        var storage = current.storage();
+        if (!homelab$prepare(storage, current.palette())) return -1;
+        if (homelab$contacts == null) homelab$contacts = homelab$buildContacts(current.palette());
+        try {
+            return (int)CollisionSection.CONTACT.invokeExact(storage.getRaw(), storage.getBits(),
+                homelab$contacts, x,y,z,w,h,d,left,feet,back);
+        } catch (Throwable error) {
+            throw new IllegalStateException("Native contact scan failed", error);
+        }
     }
 
     @Override

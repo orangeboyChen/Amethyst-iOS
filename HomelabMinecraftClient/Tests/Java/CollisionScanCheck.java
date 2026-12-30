@@ -1,5 +1,8 @@
 import com.nowcent.homelab.minecraftclient.performance.DepthBudget;
 import java.util.Random;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.core.Cursor3D;
 import net.minecraft.util.SimpleBitStorage;
 
@@ -23,6 +26,78 @@ public final class CollisionScanCheck {
             if (!b.probe()) throw new AssertionError("Occlusion did not restore full testing");
         }
         System.out.println("PASS "+probes+" depth probes for 50000 visible draws, immediate reset on occlusion");
+    }
+
+    private static void contacts() {
+        Random r=new Random(43);
+        int hits=0;
+        for (int bits=4; bits<=8; ++bits) {
+            var grid=new SimpleBitStorage(bits,4096);
+            int cell=3*256+3*16+3;
+            long[] table={3,0,(4L<<16)|257,1,0,0,0,0,0,0};
+            grid.set(cell,1);
+            for (int i=0; i<10000; ++i) {
+                int x=r.nextInt(12), z=r.nextInt(12), y=9+r.nextInt(7);
+                table[4]=Double.doubleToRawLongBits(x/16.);
+                table[6]=Double.doubleToRawLongBits(z/16.);
+                table[7]=Double.doubleToRawLongBits((x+5)/16.);
+                table[8]=Double.doubleToRawLongBits(y/16.);
+                table[9]=Double.doubleToRawLongBits((z+5)/16.);
+                double left=3+r.nextInt(12)/16., back=3+r.nextInt(12)/16.;
+                double feet=3+y/16.;
+                int h=feet+.25>=4 ? 4:3;
+                boolean hit=left<3+(x+5)/16. && back<3+(z+5)/16. && left+.25>3+x/16. && back+.25>3+z/16.;
+                int v=CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,h,3,left,feet,back);
+                if (v!=(hit?1:0)) throw new AssertionError("Contact "+i);
+                if (hit) {
+                    var support=Shapes.box(x/16.,0,z/16.,(x+5)/16.,y/16.,(z+5)/16.).move(3,3,3);
+                    var item=new AABB(left,feet,back,left+.25,feet+.25,back+.25);
+                    if (Shapes.collide(Direction.Axis.Y,item,java.util.List.of(support),-.16)!=0)
+                        throw new AssertionError("Engine failed to confirm support");
+                    hits++;
+                }
+            }
+            // Rotated shaft and motor bounds can be two ULPs off the
+            // sixteenth grid. Reproduce the offset without quantizing it.
+            double lo=Math.nextUp(Math.nextUp(3.0/16));
+            double[] spindle={lo,lo,0,13.0/16,13.0/16,.875};
+            for (int j=0; j<6; j++) table[4+j]=Double.doubleToRawLongBits(spindle[j]);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,3.25,3.8125,3.25)!=1)
+                throw new AssertionError("Rotated support");
+            // A second overlapping box above the item must veto a hit.
+            long[] pair=java.util.Arrays.copyOf(table,16);
+            pair[2]=(4L<<16)|513;
+            System.arraycopy(pair,4,pair,10,6);
+            pair[14]=Double.doubleToRawLongBits(.9375);
+            if (CollisionScan.contact(grid.getRaw(),bits,pair,2,2,2,3,4,3,3.25,3.8125,3.25)!=-1)
+                throw new AssertionError("Second penetrating box");
+            pair[14]=Double.doubleToRawLongBits(Double.NaN);
+            if (CollisionScan.contact(grid.getRaw(),bits,pair,2,2,2,3,4,3,3.25,3.8125,3.25)!=-1)
+                throw new AssertionError("Nonfinite box");
+            table[4]=table[6]=Double.doubleToRawLongBits(.00125);
+            table[7]=table[9]=Double.doubleToRawLongBits(.99875);
+            table[8]=Double.doubleToRawLongBits(.8125);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,3.25,3.8125,3.25)!=1)
+                throw new AssertionError("Fractional face");
+            grid.set(cell,0);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,3.25,3.8125,3.25)!=0)
+                throw new AssertionError("Removed support");
+            grid.set(cell,2);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,3.25,3.8125,3.25)!=-1)
+                throw new AssertionError("Dynamic shape");
+            grid.set(cell,1);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,3.25,3.75,3.25)!=-1
+                    || CollisionScan.contact(grid.getRaw(),bits,table,2,2,2,3,4,3,Double.NaN,3.8125,3.25)!=-1
+                    || CollisionScan.contact(new long[2],bits,table,2,2,2,3,4,3,3.25,3.8125,3.25)!=-1
+                    || CollisionScan.contact(grid.getRaw(),bits,new long[]{2,0,0xffff0101L},2,2,2,3,4,3,3.25,3.8125,3.25)!=-1)
+                throw new AssertionError("Penetrating or invalid box");
+            grid.set(15*256+3*16+3,1);
+            table[8]=Double.doubleToRawLongBits(1);
+            if (CollisionScan.contact(grid.getRaw(),bits,table,2,14,2,3,4,3,3.25,16,3.25)!=1 ||
+                CollisionScan.contact(grid.getRaw(),bits,table,2,-2,2,3,4,3,3.25,0,3.25)!=0)
+                throw new AssertionError("Section boundary");
+        }
+        System.out.println("PASS 50000 partial faces, "+hits+" hits, seam, removal, dynamic and malformed inputs");
     }
 
     private static void floor() {
@@ -116,6 +191,7 @@ public final class CollisionScanCheck {
 
     public static void main(String[] args) {
         System.load(args[0]);
+        contacts();
         depth();
         dry();
         floor();

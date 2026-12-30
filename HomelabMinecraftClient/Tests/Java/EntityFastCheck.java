@@ -203,10 +203,34 @@ public final class EntityFastCheck {
             throw new AssertionError("redirects " + counts);
     }
 
+    // The dry-eye shortcut is safe only after both vanilla and NeoForge
+    // have retired the previous tick's fluid state.
+    private static void eyeFluidOrder() throws Exception {
+        var entity = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader("net/minecraft/world/entity/Entity").accept(entity, 0);
+        var method = entity.methods.stream().filter(m -> m.name.equals("updateFluidOnEyes")
+            && m.desc.equals("()V")).findFirst().orElseThrow();
+        List<String> order = new ArrayList<>();
+        for (var instruction : method.instructions) {
+            if (instruction instanceof org.objectweb.asm.tree.FieldInsnNode field) {
+                if (field.getOpcode() == org.objectweb.asm.Opcodes.PUTFIELD) order.add("write " + field.name);
+                if (field.name.equals("EMPTY_TYPE")) order.add("empty");
+            }
+            if (instruction instanceof org.objectweb.asm.tree.MethodInsnNode call &&
+                    Set.of("clear", "getEyeY", "getFluidState", "getHeight", "getFluidType").contains(call.name))
+                order.add(call.name);
+        }
+        if (!order.equals(List.of("write wasEyeInWater", "clear", "empty", "write forgeFluidTypeOnEyes",
+                "getEyeY", "getFluidState", "getHeight", "getFluidType", "write forgeFluidTypeOnEyes")))
+            throw new AssertionError("Unexpected eye fluid update order " + order);
+        System.out.println("PASS previous water flag, tag clear and NeoForge reset precede the eye probe");
+    }
+
     public static void main(String[] args) throws Exception {
         System.setProperty("java.vm.name", "Zero test");
         palette();
         frost();
+        eyeFluidOrder();
         targets();
         slots();
         sections();

@@ -7,6 +7,9 @@ import java.lang.invoke.MethodType;
 public interface CollisionSection {
     MethodHandle FIRST = lookup("first", MethodType.methodType(int.class, long[].class,
         int.class, byte[].class, int.class, int.class, int.class, int.class, int.class, int.class, int.class));
+    MethodHandle CONTACT = lookup("contact", MethodType.methodType(int.class, long[].class,
+        int.class, long[].class, int.class, int.class, int.class, int.class, int.class, int.class,
+        double.class, double.class, double.class));
     MethodHandle FLOOR = lookup("floor", MethodType.methodType(boolean.class, long[].class,
         int.class, byte[].class, int.class, int.class, int.class, int.class, int.class));
     MethodHandle DRY = lookup("dry", MethodType.methodType(boolean.class, long[].class,
@@ -23,6 +26,7 @@ public interface CollisionSection {
     }
 
     int homelab$first(int x, int y, int z, int w, int h, int d, int start, boolean suffocation);
+    int homelab$contact(int x, int y, int z, int w, int h, int d, double left, double feet, double back);
     boolean homelab$floor(int x, int y, int z, int w, int d);
     boolean homelab$dry(int x, int y, int z, int w, int h, int d);
 }

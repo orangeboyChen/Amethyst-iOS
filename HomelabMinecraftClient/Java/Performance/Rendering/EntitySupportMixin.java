@@ -3,6 +3,8 @@ package com.nowcent.homelab.minecraftclient.performance.mixin;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.CollisionSection;
 import java.util.Optional;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import java.util.List;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -46,6 +48,7 @@ abstract class EntitySupportMixin {
         && !Boolean.getBoolean("homelab.disableItemFloor");
     @Unique private static int homelab$floorHits, homelab$verified;
     @Unique private int homelab$floorBackoff;
+    @Unique private static int homelab$contacts;
 
     // Intercept only the block-shape calculation. Entity collisions have
     // already been collected. Keep Entity.move, gravity, fluid and mod ticks,
@@ -57,15 +60,20 @@ abstract class EntitySupportMixin {
                 || world.getClass() != ClientLevel.class || !shapes.isEmpty() || !entity.onGround()
                 || world != entity.level() || box != entity.getBoundingBox()
                 || !(delta.y < 0 && delta.y >= -.5 && Math.abs(delta.x) < 1e-7 && Math.abs(delta.z) < 1e-7)
-                || box.minY != (int)box.minY || box.maxY-box.minY != .25
+                || box.maxY-box.minY != .25
                 || box.maxX-box.minX != .25 || box.maxZ-box.minZ != .25)
+            return Entity.collideBoundingBox(entity,delta,box,world,shapes);
+        boolean contact = ClientRenderOptions.contacts && CollisionSection.CONTACT != null && delta.y < -1e-7;
+        if (!contact && box.minY != (int)box.minY)
             return Entity.collideBoundingBox(entity,delta,box,world,shapes);
         // Only back off on a miss. Never reuse a positive result, since
         // a player can remove the supporting block between any two ticks.
         if (homelab$floorBackoff > 0) {
             homelab$floorBackoff--;
-        } else if (homelab$supported(entity,delta,box,world)) {
+        } else if (homelab$supported(entity,delta,box,world,contact)) {
             if (homelab$traceDry) {
+                if (contact && box.minY != (int)box.minY && ++homelab$contacts % 500 == 0)
+                    System.err.println("[Collision] fractional contacts=" + homelab$contacts);
                 if ((++homelab$floorHits & 63) == 1) {
                     Vec3 v = Entity.collideBoundingBox(entity,delta,box,world,shapes);
                     if (v.x != 0 || v.y != 0 || v.z != 0)
@@ -84,32 +92,64 @@ abstract class EntitySupportMixin {
     }
 
     @Unique
-    private static boolean homelab$supported(Entity entity, Vec3 delta, AABB box, Level world) {
+    private static boolean homelab$supported(Entity entity, Vec3 delta, AABB box, Level world, boolean contact) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != world || !mc.isSameThread() || world.isDebug()) return false;
         AABB swept = box.expandTowards(delta);
         if (world.getWorldBorder().isInsideCloseToBorder(entity,swept)) return false;
         int x = Mth.floor(swept.minX-1e-7)-1, z = Mth.floor(swept.minZ-1e-7)-1;
         int w = Mth.floor(swept.maxX+1e-7)+2-x, d = Mth.floor(swept.maxZ+1e-7)+2-z;
-        int y = (int)box.minY-2;
+        int y = contact ? Mth.floor(swept.minY-1e-7)-1 : (int)box.minY-2;
+        int h = contact ? Mth.floor(swept.maxY+1e-7)+2-y : 4;
+        boolean supported = false;
         for (int cz=z>>4; cz<=(z+d-1)>>4; cz++) {
             for (int cx=x>>4; cx<=(x+w-1)>>4; cx++) {
                 var getter = world.getChunkForCollisions(cx,cz);
                 if (!(getter instanceof LevelChunk chunk) || chunk.getClass()!=LevelChunk.class
                         || chunk.getLevel()!=world || chunk.getPos().x!=cx || chunk.getPos().z!=cz) return false;
-                for (int cy=y>>4; cy<=(y+3)>>4; cy++) {
+                for (int cy=y>>4; cy<=(y+h-1)>>4; cy++) {
                     int index = chunk.getSectionIndex(cy<<4);
                     if (index<0 || index>=chunk.getSections().length) return false;
                     LevelChunkSection section = chunk.getSection(index);
                     if (section.getClass()!=LevelChunkSection.class) return false;
                     if (section.hasOnlyAir()) {
-                        if (cy == (y+1)>>4) return false;
+                        if (!contact && cy == (y+1)>>4) return false;
+                    } else if (contact) {
+                        int result = ((CollisionSection)section.getStates()).homelab$contact(
+                            x-(cx<<4),y-(cy<<4),z-(cz<<4),w,h,d,
+                            box.minX-(cx<<4),box.minY-(cy<<4),box.minZ-(cz<<4));
+                        if (result < 0) return false;
+                        supported |= result == 1;
                     } else if (!((CollisionSection)section.getStates()).homelab$floor(
                             x-(cx<<4),y-(cy<<4),z-(cz<<4),w,d)) return false;
                 }
             }
         }
-        return true;
+        return !contact || supported;
+    }
+
+    @Unique private static int homelab$eyeSkips;
+
+    // At this point baseTick has already copied wasEyeInWater, cleared the
+    // previous tag set and reset NeoForge's eye fluid. Check a live eye cell:
+    // eye height need not fall inside the body volume (e.g. swimming poses).
+    @Inject(method = "updateFluidOnEyes", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;getEyeY()D", ordinal = 0),
+            cancellable = true, require = 1, allow = 1)
+    private void homelab$emptyEyeCell(CallbackInfo ci) {
+        if (!ClientRenderOptions.dryEyes || homelab$dryType <= 0) return;
+        Entity entity = (Entity)(Object)this;
+        if (entity.isPassenger() || !(entity.level() instanceof ClientLevel level)
+                || level.getClass() != ClientLevel.class || level.isDebug()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != level || !mc.isSameThread()) return;
+        var container = SubLevelContainer.getContainer(level);
+        if (container == null || container.getLoadedCount() != 0) return;
+        BlockPos pos = BlockPos.containing(entity.getX(),entity.getEyeY(),entity.getZ());
+        if (level.getFluidState(pos) != Fluids.EMPTY.defaultFluidState()) return;
+        if (homelab$traceDry && ++homelab$eyeSkips % 10000 == 0)
+            System.err.println("[Collision] dry eyes=" + homelab$eyeSkips);
+        ci.cancel();
     }
 
     // NeoForge's no-arg scan writes only when it finds fluid. Keep the outer
