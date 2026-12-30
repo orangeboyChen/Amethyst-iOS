@@ -119,6 +119,12 @@ Plain SimpleBakedModel item passes share immutable faces within one open geometr
 
 The terrain encoder uses a bounded cache of Metal index buffers for multiple ranges with identical uniforms. Set `HOMELAB_DISABLE_TERRAIN_INDICES=1` at launch for individual ranges. Block atlas and light map uploads can use the ANGLE pixel unpack queue when the shared image is bound. Use `-Dhomelab.disableAtlasWork=true` to compare the previous upload path.
 
+A 64-slot client chunk window can reuse a loaded chunk on its owning thread. It never caches missing chunks or block values. Storage mutations and view updates invalidate the window. Use `-Dhomelab.disableLiveChunks=true` to compare.
+
+Standard shader passes check the render thread at entry and upload supported uniforms from their live buffers. Custom uniform classes keep their own upload code. Standard item transforms reuse left and right rotation quaternions while reading translation and scale live. Compare with `-Dhomelab.disableUniformStream=true` or `-Dhomelab.disableItemRotations=true`.
+
+Immediately before ModLauncher writes four selected client classes, the loader can replace same-class calls to trivial private, final or static field getters. The pass inspects the transformed methods and keeps virtual dispatch, synchronized methods and injected behavior. Use `-Dhomelab.disableClientLeaves=true` at launch to skip this step. Set `HOMELAB_CLIENT_LEAVES=0` at build time to omit the loader hook entirely.
+
 The default item path packs plain faces directly into unused batch storage. Only a complete list reserves output vertices. Tinted faces, glint writers, custom quads and nonstandard lists keep their existing rendering paths. Use `-Dhomelab.disablePlainItems=true` for comparisons.
 
 Adult cows, sheep, pigs and chickens can submit their head and body in one native batch. The client checks each bone and its ordered cube identities before drawing. Up to 16 bones can share a parent pose, with up to eight complete cubes per bone. Native code validates the ranges and composes each live local pose before the existing CPU or Metal backend consumes the jobs. Babies, modified parts with children, scaled parts and unsupported models keep the regular traversal. Use `-Dhomelab.disableAnimalRig=true` to disable this optimization.

@@ -1,6 +1,14 @@
 package com.nowcent.homelab.minecraftclient.performance.mixin;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
+import com.mojang.blaze3d.shaders.Uniform;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
+import com.nowcent.homelab.minecraftclient.performance.UniformUpload;
+import org.lwjgl.opengl.GL20C;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,6 +31,38 @@ abstract class ShaderSamplersMixin {
 
     @Shadow @Final private List<String> samplerNames;
     @Unique private int homelab$slots = -1;
+    @Shadow @Final private List<Uniform> uniforms;
+
+    // The render thread was checked once at apply entry. Keep the original
+    // sampler lookup (including Sodium and Iris), active texture and bind calls.
+    @Redirect(method = "apply", require = 1, allow = 1, at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/shaders/Uniform;uploadInteger(II)V"))
+    private void homelab$uploadUnit(int location, int unit) {
+        if (HudBatch.enabled && ClientRenderOptions.uniformStream && ((Object)this).getClass() == ShaderInstance.class)
+            GL20C.glUniform1i(location, unit);
+        else Uniform.uploadInteger(location, unit);
+    }
+
+    @Redirect(method = "apply", require = 1, allow = 1, at = @At(value = "INVOKE",
+        target = "Ljava/util/List;iterator()Ljava/util/Iterator;"))
+    private Iterator<Uniform> homelab$uploadList(List<Uniform> values) {
+        if (!HudBatch.enabled || !ClientRenderOptions.uniformStream || ((Object)this).getClass() != ShaderInstance.class
+                || values != uniforms || values.getClass() != ArrayList.class) return values.iterator();
+        Uniform previous = null;
+        for (int i = 0; i < values.size(); ++i) {
+            Uniform value = values.get(i);
+            if (value.getClass() != Uniform.class) {
+                value.upload();
+                previous = null;
+            } else if (value != previous) {
+                // Only a consecutive repeat of the very same vanilla object
+                // is redundant. Equal values at different locations still upload.
+                ((UniformUpload)(Object)value).homelab$uploadBound();
+                previous = value;
+            }
+        }
+        return Collections.emptyIterator();
+    }
 
     // Shader reloads can change active texture units on an existing instance.
     // Resolve the mask lazily after all updateLocations hooks have completed.

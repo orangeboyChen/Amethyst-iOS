@@ -95,6 +95,32 @@ final class MachineDispatchCheck {
         require(Collections.frequency(steps,"homelab$instance")==1);
         System.out.println("PASS repeated kinetic dispatch, live animation and fallback guards");
     }
+    static void verifyUniformPass() throws Exception {
+        String shader="net/minecraft/client/renderer/ShaderInstance";
+        String uniform="com/mojang/blaze3d/shaders/Uniform";
+        var apply=method(shader,"apply","()V");
+        var first=call(apply,"com/mojang/blaze3d/systems/RenderSystem","assertOnRenderThread","()V");
+        var unit=call(apply,uniform,"uploadInteger","(II)V");
+        var list=call(apply,"java/util/List","iterator","()Ljava/util/Iterator;");
+        var send=call(apply,uniform,"upload","()V");
+        require(apply.instructions.indexOf(first)<apply.instructions.indexOf(unit)
+            && apply.instructions.indexOf(unit)<apply.instructions.indexOf(list)
+            && apply.instructions.indexOf(list)<apply.instructions.indexOf(send));
+        require(calls(apply).getFirst().equals("assertOnRenderThread"));
+        var vectors=List.of("rewind","glUniform1","glUniform2","glUniform3","glUniform4","valueOf","warn");
+        for (String kind : List.of("uploadAsInteger","uploadAsFloat"))
+            require(calls(method(uniform,kind,"()V")).equals(vectors));
+        require(calls(method(uniform,"uploadAsMatrix","()V")).equals(List.of(
+            "clear","glUniformMatrix2","glUniformMatrix3","glUniformMatrix4")));
+        var direct=calls(method(mix+"UniformUploadMixin","homelab$uploadBound","()V"));
+        require(Collections.frequency(direct,"rewind")==2 && Collections.frequency(direct,"clear")==1);
+        for (int width=1; width<=4; width++) {
+            require(direct.contains("nglUniform"+width+"iv") && direct.contains("nglUniform"+width+"fv"));
+            if (width>1) require(direct.contains("nglUniformMatrix"+width+"fv"));
+        }
+        System.out.println("PASS shader thread check precedes sampler and uniform uploads, all 11 buffer shapes");
+    }
+
     static void verifyItemPass() throws Exception {
         String client="net/minecraft/client/", renderer=client+"renderer/";
         String model=client+"resources/model/";
@@ -237,6 +263,7 @@ final class MachineDispatchCheck {
         verifyRenderDispatch();
         verifySections();
         verifyItemPass();
+        verifyUniformPass();
         verifyRotationPlans();
         verifyIrisLayers();
         var tick = method(pipe,"tickFlowProgress","(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V");

@@ -19,6 +19,9 @@ public final class ClientRenderOptions {
     public static final boolean mobWork = !Boolean.getBoolean("homelab.disableMobWork");
     public static final boolean atlasWork = !Boolean.getBoolean("homelab.disableAtlasWork");
     public static final boolean drawReuse = !Boolean.getBoolean("homelab.disableDrawReuse");
+    public static final boolean liveChunks = !Boolean.getBoolean("homelab.disableLiveChunks");
+    public static final boolean uniformStream = !Boolean.getBoolean("homelab.disableUniformStream");
+    public static final boolean itemRotations = !Boolean.getBoolean("homelab.disableItemRotations");
     private ClientRenderOptions() {}
     public static final boolean dryEyes = !Boolean.getBoolean("homelab.disableDryEyes");
     public static final boolean contacts = Boolean.getBoolean("homelab.enableItemContacts");

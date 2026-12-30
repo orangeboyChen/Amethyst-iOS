@@ -13,7 +13,9 @@ trap 'rm -rf "$dir"' EXIT
 cd "$dir"
 "${JAVA_HOME:?Set JAVA_HOME to JDK 21 or newer}/bin/javac" --release 21 -proc:none -cp "$dir/palette:$cp" -d . \
     "$root"/Java/Performance/Rendering/{MobInterpolation,ParticleCollisionMixin,CollisionPaletteMixin,CollisionSection}.java \
-    "$root"/Java/Performance/Rendering/EntityFast*.java "$root"/Tests/Java/{EntityFastCheck,EntityLightCheck,EntityReadsCheck}.java
+    "$root"/Java/Performance/Rendering/EntityFast*.java "$root"/Tests/Java/{EntityFastCheck,EntityLightCheck,EntityReadsCheck,ItemTransformCheck,ClientLeavesCheck}.java
 "$JAVA_HOME/bin/java" -cp ".:$cp" com.nowcent.homelab.minecraftclient.performance.mixin.EntityFastCheck
 "$JAVA_HOME/bin/java" -cp ".:$cp" EntityLightCheck
 "$JAVA_HOME/bin/java" -Xint -Xverify:all -cp ".:$cp" EntityReadsCheck
+"$JAVA_HOME/bin/java" -Xint -Xverify:all -cp ".:$cp" ItemTransformCheck
+"$JAVA_HOME/bin/java" -Xint -Xverify:all -cp ".:$cp" cpw.mods.modlauncher.ClientLeavesCheck

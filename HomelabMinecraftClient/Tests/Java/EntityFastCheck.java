@@ -434,7 +434,53 @@ public final class EntityFastCheck {
         System.out.println("PASS client extinguish branch and both livestock control guards");
     }
 
+    private static void chunkWindow() throws Exception {
+        var window = new com.nowcent.homelab.minecraftclient.performance.EntityFastChunkWindow<int[]>();
+        var random = new Random(56);
+        var container = new Object();
+        if (window.begin(null) >= 0) throw new AssertionError("no plot context");
+        for (int i=0; i<50000; ++i) {
+            int x = random.nextInt(), z = random.nextInt();
+            int stamp = window.begin(container);
+            int[] live = {i};
+            window.put(stamp,x,z,live);
+            ++live[0];
+            if (window.find(x,z)[0] != i+1 || window.find(x+8,z) != null || window.find(x,z-8) != null)
+                throw new AssertionError("chunk alias or frozen state");
+            if ((i&1)==0) window.invalidate();
+            else window.begin(container = new Object());
+            window.put(stamp,x,z,live);
+            if (window.find(x,z) != null) throw new AssertionError("reentrant publication");
+        }
+        int[] foreign = {0};
+        var worker = new Thread(() -> {
+            foreign[0] = window.begin(new Object());
+            window.invalidate();
+        });
+        worker.start();
+        worker.join();
+        if (foreign[0] >= 0 || window.begin(container) >= 0) throw new AssertionError("foreign chunk mutation");
+        String cache = "net/minecraft/client/multiplayer/ClientChunkCache";
+        var storage = new ClassNode();
+        new org.objectweb.asm.ClassReader(cache+"$Storage").accept(storage,0);
+        if (storage.fields.stream().noneMatch(f -> f.name.equals("this$0") && f.desc.equals("L"+cache+";")))
+            throw new AssertionError("storage owner");
+        var source = new ClassNode();
+        new org.objectweb.asm.ClassReader(cache).accept(source,0);
+        for (var m : source.methods) for (var op : m.instructions) {
+            if (op instanceof FieldInsnNode f && f.getOpcode() == Opcodes.PUTFIELD
+                    && Set.of("storage","viewCenterX","viewCenterZ").contains(f.name)
+                    && !Set.of("<init>","updateViewRadius","updateViewCenter").contains(m.name))
+                throw new AssertionError("uncaught view mutation "+m.name);
+            if (m.name.equals("getChunk") && m.desc.endsWith("/LevelChunk;")
+                    && op instanceof VarInsnNode v && v.var == 3)
+                throw new AssertionError("status-dependent client chunk");
+        }
+        System.out.println("PASS 50000 live chunk aliases, plot changes, reentry, view updates and foreign writers");
+    }
+
     public static void main(String[] args) throws Exception {
+        chunkWindow();
         livestockGuards();
         movementQueries();
         normalMobSteps();

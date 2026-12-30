@@ -141,6 +141,11 @@ hostcp=$(IFS=:; echo "${asm[*]}:${mixin[0]}")
 bus="$out/libraries/net/neoforged/bus/8.0.5/bus-8.0.5.jar"
 "$java/bin/javac" --release 21 -proc:none -cp "$bus" -d "$stage/tasks" Scripts/Java/BoundListeners.java
 "$java/bin/java" -cp "$hostcp" Scripts/Java/EventDispatch.java "$bus" "$stage/tasks"
+if [[ ${HOMELAB_CLIENT_LEAVES:-1} == 1 ]]; then
+    launcher="$out/libraries/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.jar"
+    "$java/bin/javac" --release 21 -proc:none -cp "$hostcp" -d "$stage/tasks" Scripts/Java/ClientLeaves.java
+    "$java/bin/java" -cp "$hostcp" Scripts/Java/InstallLeaves.java "$launcher" "$stage/tasks"
+fi
 if [[ $sdk == iphonesimulator && ${HOMELAB_TRACE_TRANSFORMS:-0} == 1 ]]; then
     launcher="$out/libraries/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.jar"
     "$java/bin/javac" --release 21 -proc:none -cp "$launcher" -d "$stage/tasks" Scripts/Java/TransformTrace.java
