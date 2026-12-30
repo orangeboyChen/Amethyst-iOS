@@ -1,3 +1,7 @@
+# Homelab Minecraft
+
+Open [HomelabMinecraftClient.xcodeproj](HomelabMinecraftClient.xcodeproj) and select the shared `HomelabMinecraftClient` scheme. See the [iPhone client guide](HomelabMinecraftClient/README.md) for local runtime setup, simulator tests and TestFlight packaging.
+
 # Angel Aura Amethyst (iOS)
 [![Development build](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml)
 [![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)

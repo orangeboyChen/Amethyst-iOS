@@ -1,0 +1,225 @@
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
+import java.util.Random;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Quaternionf;
+
+final class NativePoseCheck {
+    private static final int COLOR = 0xff884422, LIGHT = 0xf000f0, OVERLAY = 0xa0000;
+    private static final int GUARD = 0x13572468;
+    private static final int[] JOB = {3, 4, 4, 0, 0, LIGHT, OVERLAY, COLOR};
+    private static final ByteBuffer OUT = ByteBuffer.allocateDirect(152).order(ByteOrder.nativeOrder());
+    private static final int[] DATA = new int[36];
+    private static final int[] NORMALS = {127, 129 << 8, 127 << 16, 0x56484a};
+    private static int cases;
+
+    private static int component(int packed, int axis) {
+        return (byte)(packed >>> (axis * 8));
+    }
+
+    private static void check(Matrix4f parent, Matrix3f normals, boolean trusted,
+                              float tx, float ty, float tz, float x, float y, float z) {
+        int trial = ++cases;
+        float[] state = new float[36];
+        parent.get(state);
+        normals.get(state, 16);
+        state[25] = .25f; state[26] = .125f; state[27] = .5f; state[28] = .25f;
+        state[29] = trusted ? 3 : 2;
+        state[30] = tx; state[31] = ty; state[32] = tz;
+        state[33] = x; state[34] = y; state[35] = z;
+        float[] original = state.clone();
+        OUT.putInt(0, GUARD).putInt(148, GUARD);
+        if (!MeshBatch.geometry(JOB, 1, state, state.length, DATA, DATA.length, OUT)
+                || OUT.getInt(0) != GUARD || OUT.getInt(148) != GUARD || !Arrays.equals(state, original))
+            throw new AssertionError("Guard, input copy or dispatch failure at trial " + trial);
+
+        Matrix4f pose = new Matrix4f(parent).translate(tx, ty, tz).rotateZYX(z, y, x);
+        Matrix3f normal = new Matrix3f(normals).rotateZYX(z, y, x);
+        for (int i = 0; i < 4; i++) {
+            int v = 9*i, dst = 4 + 36*i;
+            Vector3f pos = pose.transformPosition(new Vector3f(Float.intBitsToFloat(DATA[v]),
+                Float.intBitsToFloat(DATA[v+1]), Float.intBitsToFloat(DATA[v+2])));
+            Vector3f n = normal.transform(new Vector3f(component(NORMALS[i],0)/127f,
+                component(NORMALS[i],1)/127f, component(NORMALS[i],2)/127f));
+            if (!trusted) n.normalize();
+            for (int axis = 0; axis < 3; axis++) {
+                float actual = OUT.getFloat(dst + 4*axis);
+                if (!(Math.abs(actual - pos.get(axis)) <= 1e-5f))
+                    throw new AssertionError("Position trial=" + trial + " axis=" + axis
+                        + " got=" + actual + " expected=" + pos.get(axis) + " angles=" + x + "," + y + "," + z);
+                int packed = component(OUT.getInt(dst+32), axis);
+                int expected = (int)(127f * Math.max(-1f, Math.min(1f, n.get(axis))));
+                if (Math.abs(packed - expected) > 1)
+                    throw new AssertionError("Normal trial=" + trial + " axis=" + axis
+                        + " got=" + packed + " expected=" + expected);
+            }
+            if (OUT.getInt(dst+12) != COLOR || OUT.getFloat(dst+16) != .5f
+                    || OUT.getFloat(dst+20) != .1875f || OUT.getInt(dst+24) != OVERLAY
+                    || OUT.getInt(dst+28) != LIGHT)
+                throw new AssertionError("Lost cube attributes at trial " + trial);
+        }
+    }
+
+    private static void spindle() {
+        Random random = new Random(32);
+        int[] job = {0, 4, 4, 0, 0, LIGHT, OVERLAY, 36};
+        for (int i=0; i<4096; ++i) {
+            int axis = i % 3;
+            job[7] = 36 | ((5+axis) << 7);
+            float angle = i < 3 ? 0 : random.nextFloat(-6.283f, 6.283f);
+            float[] state = new float[38];
+            Matrix4f pose = new Matrix4f().translation(5,-1,.5f).rotateY(random.nextFloat());
+            Matrix3f normal = new Matrix3f().rotateX(random.nextFloat());
+            pose.get(state); normal.get(state,16);
+            Arrays.fill(state,31,36,1f);
+            state[37] = angle;
+            OUT.putInt(0,GUARD).putInt(148,GUARD);
+            if (MeshBatch.geometry(job,1,state,37,DATA,36,OUT)
+                || !MeshBatch.geometry(job,1,state,38,DATA,36,OUT)
+                || OUT.getInt(0)!=GUARD || OUT.getInt(148)!=GUARD) throw new AssertionError("Spindle bounds");
+            Quaternionf q = new Quaternionf().setAngleAxis(angle,axis==0?1:0,axis==1?1:0,axis==2?1:0);
+            pose.translate(.5f,.5f,.5f).rotate(q).translate(-.5f,-.5f,-.5f);
+            normal.rotate(q);
+            for (int v=0; v<4; ++v) {
+                int b = 4 + 36*v;
+                Vector3f pos = pose.transformPosition(new Vector3f(Float.intBitsToFloat(DATA[v*9]),
+                    Float.intBitsToFloat(DATA[v*9+1]),Float.intBitsToFloat(DATA[v*9+2])));
+                Vector3f n = normal.transform(new Vector3f(component(NORMALS[v],0)/127f,
+                    component(NORMALS[v],1)/127f,component(NORMALS[v],2)/127f));
+                for (int k=0; k<3; ++k)
+                    if (!(Math.abs(OUT.getFloat(b+4*k)-pos.get(k)) <= 1e-5f)
+                        || Math.abs(component(OUT.getInt(b+32),k) - (int)(127f*Math.max(-1f,Math.min(1f,n.get(k)))))>1)
+                        throw new AssertionError("Spindle rotation " + i + " axis " + axis);
+            }
+        }
+        System.out.println("PASS JNI centered spindle rotations against JOML, 4096 trials");
+    }
+
+    // One copied template, three independent instances with different
+    // transforms. Compare to separate draws using Create's original angle.
+    private static void instances() {
+        Random random = new Random(34);
+        int[] jobs = new int[24];
+        float[] states = new float[120];
+        ByteBuffer actual = ByteBuffer.allocateDirect(432);
+        ByteBuffer expected = ByteBuffer.allocateDirect(144);
+        for (int i=0; i<1024; ++i) {
+            for (int axis=0; axis<3; ++axis) {
+                int start = 40*axis;
+                int[] job = {0,144*axis,4,start,0, LIGHT-axis*16,OVERLAY,36 | ((9+axis)<<7)};
+                System.arraycopy(job,0,jobs,axis*8,8);
+                new Matrix4f().translation(2,axis,0).rotateY(.27f).get(states,start);
+                new Matrix3f().rotateY(.27f).get(states,start+16);
+                Arrays.fill(states,start+31,start+36,1f);
+                states[start+37] = random.nextFloat(0, 1048576f);
+                states[start+38] = i==0 ? 0 : random.nextFloat(-256,256);
+                states[start+39] = random.nextFloat(-180,180);
+            }
+            if (!MeshBatch.geometry(jobs,3,states,120,DATA,36,actual))
+                throw new AssertionError("Shared template rejected");
+            for (int axis=0; axis<3; ++axis) {
+                float[] state = Arrays.copyOfRange(states,40*axis,40*axis+40);
+                state[37] = (state[37]*state[38]*3f/10f+state[39])%360f/180f*(float)Math.PI;
+                int[] job = {0,0,4,0,0,LIGHT-axis*16,OVERLAY,36 | ((5+axis)<<7)};
+                if (!MeshBatch.geometry(job,1,state,38,DATA,36,expected)
+                    || expected.mismatch(actual.slice(axis*144,144)) != -1)
+                    throw new AssertionError("Spindle instance " + i + "/" + axis);
+            }
+        }
+        actual.putInt(0,GUARD);
+        if (MeshBatch.geometry(jobs,3,states,119,DATA,36,actual)) throw new AssertionError("Truncated phase");
+        states[118] = Float.NaN;
+        if (MeshBatch.geometry(jobs,3,states,120,DATA,36,actual) || actual.getInt(0)!=GUARD)
+            throw new AssertionError("Invalid speed or partial output");
+        System.out.println("PASS 3072 shared spindle instances vs independent draws, malformed phase rejected");
+    }
+
+    private static void groups() {
+        Random r = new Random(38);
+        for (int n=2; n<=16; n++) {
+            int[] jobs = new int[n*8], vertices = new int[n*216];
+            float[] states = new float[n*36];
+            ByteBuffer expected = ByteBuffer.allocateDirect(8+n*864), actual = ByteBuffer.allocateDirect(8+n*864);
+            for (int round=0; round<32; round++) {
+                new Matrix4f().translation(0,round,3).rotateZ(.8f).scale(.5f).get(states);
+                new Matrix3f().rotateX(.39f).get(states,16);
+                states[27] = states[28] = 1;
+                states[29] = 2+(round&1);
+                for (int i=0; i<n; i++) {
+                    int[] job = {3,4+864*i,24,36*i,216*i,LIGHT,OVERLAY,COLOR};
+                    System.arraycopy(job,0,jobs,i*8,8);
+                    System.arraycopy(states,0,states,i*36,30);
+                    for (int j=30; j<36; j++) states[36*i+j] = r.nextFloat(-3,3);
+                    for (int k=0;k<6;k++) System.arraycopy(DATA,0,vertices,216*i+36*k,36);
+                    vertices[216*i] = Float.floatToRawIntBits(i+.125f);
+                }
+                if (!MeshBatch.geometry(jobs,n,states,states.length,vertices,vertices.length,expected))
+                    throw new AssertionError("Independent parts");
+                jobs[2] = 24*n;
+                states[29] += 2;
+                Arrays.fill(jobs,8,jobs.length,-1);
+                for (int i=1;i<n;i++) Arrays.fill(states,36*i,36*i+30,Float.NaN);
+                if (!MeshBatch.geometry(jobs,n,states,states.length,vertices,vertices.length,actual)
+                        || !expected.equals(actual)) throw new AssertionError("Sibling pose or winding");
+                actual.putInt(4,GUARD);
+                if (MeshBatch.geometry(jobs,n-1,states,states.length,vertices,vertices.length,actual)
+                        || MeshBatch.geometry(jobs,n,states,states.length-1,vertices,vertices.length,actual)
+                        || MeshBatch.geometry(jobs,n,states,states.length,vertices,vertices.length-1,actual)
+                        || actual.getInt(4)!=GUARD) throw new AssertionError("Truncated group");
+            }
+        }
+        System.out.println("PASS 480 animal groups vs independent native poses and truncated ranges");
+    }
+
+    public static void main(String[] args) {
+        System.load(args[0]);
+        for (int i = 0; i < 4; i++) {
+            int v = i*9;
+            DATA[v] = Float.floatToIntBits(i == 0 ? -.75f : .5f);
+            DATA[v+1] = Float.floatToIntBits(i == 1 ? .25f : -.5f);
+            DATA[v+2] = Float.floatToIntBits(i == 2 ? .375f : 0f);
+            DATA[v+4] = Float.floatToIntBits(.5f);
+            DATA[v+5] = Float.floatToIntBits(.25f);
+            DATA[v+8] = NORMALS[i];
+        }
+        spindle();
+        instances();
+        groups();
+        float half = (float)(Math.PI/2);
+        float[] edges = {0, -0f, .00001f, half, half-.0001f, half+.0001f, -half, 2*half, -2*half, 4*half};
+        for (boolean trusted : new boolean[]{false, true}) {
+            Matrix4f id = new Matrix4f();
+            Matrix3f n = new Matrix3f();
+            check(id, n, trusted, 0,0,0, 0,0,0);
+            for (float a : edges) {
+                check(id, n, trusted, 1,-2,.25f, a,0,0);
+                check(id, n, trusted, 0,0,0, 0,a,0);
+                check(id, n, trusted, 0,0,0, 0,0,a);
+                check(id, n, trusted, 0,0,0, a,-a,a);
+            }
+            float[] truncated = new float[36];
+            truncated[29] = trusted ? 3 : 2;
+            for (int length = 29; length < 36; length++) {
+                for (int i = 0; i < OUT.capacity(); i += 4) OUT.putInt(i, GUARD);
+                if (MeshBatch.geometry(JOB, 1, truncated, length, DATA, DATA.length, OUT))
+                    throw new AssertionError("Accepted truncated state of length " + length);
+                for (int i = 0; i < OUT.capacity(); i += 4)
+                    if (OUT.getInt(i) != GUARD) throw new AssertionError("Rejected draw wrote output");
+            }
+        }
+        Random r = new Random(31);
+        for (int i = 0; i < 4096; i++) {
+            boolean trusted = (i & 1) != 0;
+            Matrix4f pose = new Matrix4f().translation(r.nextFloat(-8,8), r.nextFloat(-8,8), r.nextFloat(-8,8))
+                .rotateZYX(r.nextFloat(), r.nextFloat(), r.nextFloat()).scale(-1f, .25f, 1.5f);
+            Matrix3f normal = new Matrix3f().rotationZYX(r.nextFloat(), r.nextFloat(), r.nextFloat());
+            if (!trusted) normal.scale(.3f, -1.5f, 2.25f);
+            check(pose, normal, trusted, r.nextFloat(), -r.nextFloat(), r.nextFloat(),
+                r.nextFloat(-6,6), r.nextFloat(-6,6), r.nextFloat(-6,6));
+        }
+        System.out.println("PASS JNI cube poses vs JOML, " + cases + " trials and truncated records");
+    }
+}

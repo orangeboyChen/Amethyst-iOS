@@ -36,6 +36,11 @@
 
 #define RENDERER_NAME_GL4ES "libgl4es_114.dylib"
 #define RENDERER_NAME_MTL_ANGLE "libtinygl4angle.dylib"
+#ifdef HOMELAB_STANDALONE
+#define ANGLE_LIBRARY_PATH "libtinygl4angle.framework/libtinygl4angle"
+#else
+#define ANGLE_LIBRARY_PATH RENDERER_NAME_MTL_ANGLE
+#endif
 #define RENDERER_NAME_MOBILEGLUES "libmobileglues.dylib"
 #define RENDERER_NAME_VK_ZINK "libOSMesa.8.dylib"
 

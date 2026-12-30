@@ -1,1 +1,0 @@
-app_identifier(ENV.fetch("APP_IDENTIFIER", "dev.local.SableGame"))

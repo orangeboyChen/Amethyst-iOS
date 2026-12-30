@@ -1,0 +1,49 @@
+package com.nowcent.homelab.minecraftclient.performance.mixin;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.*;
+import com.nowcent.homelab.minecraftclient.performance.MetalGeometry;
+import com.nowcent.homelab.minecraftclient.performance.NativePart;
+import dev.engine_room.flywheel.lib.util.ShadersModHelper;
+import java.util.List;
+import java.util.Map;
+import net.caffeinemc.mods.sodium.api.util.ColorARGB;
+import net.minecraft.client.model.geom.ModelPart;
+import org.joml.Matrix4f;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(value = ModelPart.class, remap = false)
+abstract class NativePartMixin implements NativePart.Leaf {
+    @Shadow @Final private List<ModelPart.Cube> cubes;
+    @Shadow @Final private Map<String,ModelPart> children;
+    @Shadow public boolean visible, skipDraw;
+    @Shadow public float x, y, z, xRot, yRot, zRot, xScale, yScale, zScale;
+    @Unique private static final boolean homelab$nativeParts = !Boolean.getBoolean("homelab.disableNativeParts");
+
+    @Override
+    public int[] homelab$bodyCube() {
+        if (!visible || skipDraw || !children.isEmpty() || cubes.size() != 1
+                || xScale != 1 || yScale != 1 || zScale != 1
+                || !(Math.abs(xRot) <= 6.284f && Math.abs(yRot) <= 6.284f && Math.abs(zRot) <= 6.284f))
+            return null;
+        ModelPart.Cube cube = cubes.get(0);
+        return cube.getClass() == ModelPart.Cube.class ? ((NativePart)(Object)cube).homelab$partVertices() : null;
+    }
+
+    // Only leaf parts can avoid pushing a child pose onto the Java stack.
+    // The native draw owns the parent snapshot and six local transform values.
+    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V",
+        at = @At("HEAD"), cancellable = true, require = 1)
+    private void homelab$part(PoseStack stack, VertexConsumer consumer, int light, int overlay, int color, CallbackInfo ci) {
+        if (!homelab$nativeParts || consumer.getClass() != BufferBuilder.class
+                || !MetalGeometry.enabled() || !RenderSystem.isOnRenderThread() || ShadersModHelper.isShaderPackInUse()) return;
+        var pose = stack.last();
+        if ((pose.pose().properties() & Matrix4f.PROPERTY_AFFINE) == 0) return;
+        int[] vertices = homelab$bodyCube();
+        if (vertices != null && vertices.length != 0 && MetalGeometry.part(consumer, pose, vertices, light, overlay,
+                ColorARGB.toABGR(color), ((PoseAccess)(Object)pose).homelab$trustedNormals(),
+                x*.0625f, y*.0625f, z*.0625f, xRot, yRot, zRot)) ci.cancel();
+    }
+}

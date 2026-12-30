@@ -11,7 +11,7 @@ static EGLDisplay g_EglDisplay;
 static egl_library handle;
 
 void dlsym_EGL() {
-    void* dl_handle = dlopen("@rpath/libtinygl4angle.dylib", RTLD_GLOBAL);
+    void* dl_handle = dlopen("@rpath/" ANGLE_LIBRARY_PATH, RTLD_GLOBAL);
     NSCAssert(dl_handle, @(dlerror()));
     handle.eglBindAPI = dlsym(dl_handle, "eglBindAPI");
     handle.eglChooseConfig = dlsym(dl_handle, "eglChooseConfig");
@@ -129,7 +129,12 @@ void gl_make_current(gl_render_window_t* bundle) {
 }
 
 void gl_swap_buffers() {
-    if (!handle.eglSwapBuffers(g_EglDisplay, currentBundle->gl.surface) && handle.eglGetError() == EGL_BAD_SURFACE) {
+    if (handle.eglSwapBuffers(g_EglDisplay, currentBundle->gl.surface)) {
+#ifdef HOMELAB_STANDALONE
+        extern void standaloneFrameSubmitted(void);
+        standaloneFrameSubmitted();
+#endif
+    } else if (handle.eglGetError() == EGL_BAD_SURFACE) {
         NSLog(@"eglSwapBuffers error 0x%x", handle.eglGetError());
         //stopSwapBuffers = true;
         //closeGLFWWindow();

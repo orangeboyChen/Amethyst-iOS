@@ -5,15 +5,7 @@
 #import "../utils.h"
 #include "../glfw_keycodes.h"
 
-// Left thumbstick directions
-#define DIRECTION_EAST 0
-#define DIRECTION_NORTH_EAST 1
-#define DIRECTION_NORTH 2
-#define DIRECTION_NORTH_WEST 3
-//#define DIRECTION_WEST 4
-#define DIRECTION_SOUTH_WEST 5
-//#define DIRECTION_SOUTH 6
-#define DIRECTION_SOUTH_EAST 7
+#import "JoystickDirection.h"
 
 extern BOOL leftShiftHeld;
 
@@ -131,15 +123,10 @@ NSMutableDictionary* createButton(NSString* name, int* keycodes, NSString* dynam
     }
 
     static char lastDirection = -2;
-    char direction = -1;
-    if (xValue != 0 && yValue != 0) {
-        CGFloat degree = atan2f(yValue, xValue) * (180.0 / M_PI);
-        if (degree < 0) {
-            degree += 360;
-        }
-        direction = (int)((degree+22.5)/45.0) % 8;
+    int direction = joystickDirection(xValue, yValue);
+    if (direction >= 0) {
 #ifdef DEBUG_JOYSTICK
-        debugLabel.text = [NSString stringWithFormat:@"x=%f\ny=%f\natan=%f\ndeg=%f\ndirection=%d, last=%d\npressW=%d A=%d S=%d D=%d", atan2f(yValue, xValue), xValue, yValue, degree, direction, lastDirection,
+        debugLabel.text = [NSString stringWithFormat:@"x=%f\ny=%f\natan=%f\ndeg=%f\ndirection=%d, last=%d\npressW=%d A=%d S=%d D=%d", atan2f(yValue, xValue), xValue, yValue, atan2(yValue, xValue) * 180 / M_PI, direction, lastDirection,
             direction >= DIRECTION_NORTH_EAST &&
             direction <= DIRECTION_NORTH_WEST,
             direction >= DIRECTION_NORTH_WEST &&

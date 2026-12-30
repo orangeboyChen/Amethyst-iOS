@@ -8,6 +8,9 @@
 #include "GL/glext.h"
 //#include "GLES3/gl32.h"
 #include "string_utils.h"
+#ifdef HOMELAB_STANDALONE
+#include "ShaderTypes.h"
+#endif
 
 #define LOOKUP_FUNC(func) \
     if (!gles_##func) { \
@@ -39,6 +42,20 @@ AliasDecl(glPushDebugGroup, KHR)
 // GL_EXT_blend_func_extended
 AliasDecl(glBindFragDataLocation, EXT)
 AliasDecl(glBindFragDataLocationIndexed, EXT)
+
+// Sodium batches terrain sections against a shared index buffer. ANGLE's Metal
+// backend draws the instanced variant correctly, including nonzero base vertices.
+void glMultiDrawElementsBaseVertex(GLenum mode, const GLsizei *count, GLenum type,
+                                   const GLvoid *const *indices, GLsizei drawcount, const GLint *basevertex) {
+#ifdef HOMELAB_STANDALONE
+    static _Thread_local bool (*terrain)(GLenum, const GLsizei *, GLenum, const GLvoid *const *, GLsizei, const GLint *);
+    if (!terrain) terrain = dlsym(RTLD_DEFAULT, "homelabMetalTerrainBatch");
+    if (terrain && terrain(mode, count, type, indices, drawcount, basevertex)) return;
+#endif
+    for (GLsizei i = 0; i < drawcount; ++i) {
+        glDrawElementsInstancedBaseVertex(mode, count[i], type, indices[i], 1, basevertex[i]);
+    }
+}
 
 // Hidden functions
 AliasDeclPriv(DrawBuffer)
@@ -107,17 +124,22 @@ void glShaderSource(GLuint shader, GLsizei count, const GLchar * const *string, 
             strncpy(&converted[13], "\n//c", 4);
         }
     } else {
-        converted = calloc(1, strlen(source) + 13);
-        strcpy(converted, "#version 120\n");
-        strcpy(&converted[13], strdup(source));
+        static const char prefix[] = "#version 120\n";
+        size_t sourceLength = strlen(source);
+        converted = malloc(sizeof(prefix) + sourceLength);
+        memcpy(converted, prefix, sizeof(prefix) - 1);
+        memcpy(converted + sizeof(prefix) - 1, source, sourceLength + 1);
     }
 
-    int convertedLen = strlen(converted);
+    int convertedLen = strlen(converted) + 1;
+#ifdef HOMELAB_STANDALONE
+    converted = explicitShaderTypes(converted, &convertedLen);
+#endif
 
 #ifdef __APPLE__
     // patch OptiFine 1.17.x
     if (FindString(converted, "\nuniform mat4 textureMatrix = mat4(1.0);")) {
-        InplaceReplace(converted, &convertedLen, "\nuniform mat4 textureMatrix = mat4(1.0);", "\n#define textureMatrix mat4(1.0)");
+        converted = InplaceReplace(converted, &convertedLen, "\nuniform mat4 textureMatrix = mat4(1.0);", "\n#define textureMatrix mat4(1.0)");
     }
 #endif
 
@@ -192,6 +214,13 @@ void glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname, GLint *p
 
 void glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *data) {
     LOOKUP_FUNC(glTexImage2D)
+
+    // Veil allocates an empty first-person depth attachment with an unsized
+    // desktop GL format. GLES requires a matching depth format and pixel type.
+    if (!data && internalformat == GL_DEPTH_COMPONENT && format == GL_DEPTH_COMPONENT && type == GL_UNSIGNED_BYTE) {
+        internalformat = GL_DEPTH_COMPONENT24;
+        type = GL_UNSIGNED_INT;
+    }
 
     if (type == GL_UNSIGNED_INT_8_8_8_8_REV) {
         type = GL_UNSIGNED_BYTE;

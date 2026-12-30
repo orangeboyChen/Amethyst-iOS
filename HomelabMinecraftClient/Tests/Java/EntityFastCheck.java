@@ -1,0 +1,215 @@
+package com.nowcent.homelab.minecraftclient.performance.mixin;
+
+import com.nowcent.homelab.minecraftclient.performance.EntityFastSlots;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.*;
+import com.nowcent.homelab.minecraftclient.performance.EntityFastPalette;
+import net.minecraft.util.SimpleBitStorage;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import net.minecraft.core.SectionPos;
+import net.minecraft.util.AbortableIterationConsumer;
+import net.minecraft.world.level.entity.EntityAccess;
+import net.minecraft.world.level.entity.EntitySection;
+import net.minecraft.world.phys.AABB;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+public final class EntityFastCheck {
+    private static void slots() throws Exception {
+        var slots = new AtomicReferenceArray<Object>(81);
+        var local = new EntityFastSlots(slots.length());
+        var random = new Random(731);
+        for (int k = 0; k < 100000; k++) {
+            int i = random.nextInt(slots.length());
+            Object old = slots.get(i);
+            Object value = random.nextBoolean() ? new Object() : null;
+            if (local.read(slots, i) != old) throw new AssertionError("stale read");
+            if (random.nextBoolean()) {
+                if (local.replace(slots, i, value) != old) throw new AssertionError("stale replace");
+            } else {
+                boolean match = random.nextBoolean();
+                if (local.compare(slots, i, match ? old : new Object(), value) != match)
+                    throw new AssertionError("compare");
+                if (!match) value = old;
+            }
+            if (slots.get(i) != value || local.read(slots, i) != value)
+                throw new AssertionError("slot " + i);
+        }
+        Object external = new Object();
+        Thread worker = new Thread(() -> local.replace(slots, 7, external));
+        worker.start();
+        worker.join();
+        if (local.read(slots, 7) != external) throw new AssertionError("foreign write");
+        slots.set(7, null);
+        if (local.read(slots, 7) != null) throw new AssertionError("mirror not retired");
+    }
+
+    private static void sections() throws Exception {
+        var actual = new ArrayList<Long>();
+        var map = new Long2ObjectOpenHashMap<EntitySection<EntityAccess>>() {
+            @Override public EntitySection<EntityAccess> get(long key) {
+                actual.add(key);
+                return null;
+            }
+        };
+        var mixin = new EntityFastSectionsMixin<EntityAccess>() {};
+        var type = EntityFastSectionsMixin.class;
+        var field = type.getDeclaredField("sections");
+        field.setAccessible(true);
+        field.set(mixin, map);
+        var query = type.getDeclaredMethod("homelab$nearby", AABB.class,
+            AbortableIterationConsumer.class, CallbackInfo.class);
+        query.setAccessible(true);
+        var random = new Random(570);
+        for (int k = 0; k < 50000; k++) {
+            int x = random.nextInt(96) - 48, y = random.nextInt(96) - 48, z = random.nextInt(96) - 48;
+            int size = k % 31 == 0 ? 48 : random.nextInt(12);
+            var box = new AABB(x, y, z, x + size, y + size, z + size);
+            var ci = new CallbackInfo("query", true);
+            actual.clear();
+            query.invoke(mixin, box, null, ci);
+            if (size == 48) {
+                if (ci.isCancelled() || !actual.isEmpty()) throw new AssertionError("wide query");
+                continue;
+            }
+            var expected = new TreeSet<Long>();
+            for (int i = (x - 2) >> 4; i <= (x + size + 2) >> 4; i++)
+                for (int j = (y - 4) >> 4; j <= (y + size) >> 4; j++)
+                    for (int l = (z - 2) >> 4; l <= (z + size + 2) >> 4; l++)
+                        expected.add(SectionPos.asLong(i, j, l));
+            if (!ci.isCancelled() || !actual.equals(new ArrayList<>(expected)))
+                throw new AssertionError("section order at " + box);
+        }
+    }
+
+    private static void palette() throws Exception {
+        var node = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader("net/minecraft/world/level/chunk/PalettedContainer").accept(node, 0);
+        int hits = 0;
+        for (var m : node.methods) if (m.name.equals("get") && m.desc.equals("(III)Ljava/lang/Object;"))
+            for (var insn : m.instructions)
+                if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(node.name)
+                        && call.name.equals("get") && call.desc.equals("(I)Ljava/lang/Object;")) hits++;
+        if (hits != 1) throw new AssertionError("palette target");
+        var ids = new net.minecraft.core.IdMapper<Object>();
+        var values = new ArrayList<Object>();
+        for (int i=0; i<16; ++i) {
+            var value = new Object();
+            values.add(value);
+            ids.add(value);
+        }
+        var palette = net.minecraft.world.level.chunk.LinearPalette.create(4,ids,null,values);
+        if (EntityFastPalette.create(ids,new net.minecraft.util.ZeroBitStorage(4096),palette).read(4095)
+                != values.getFirst()) throw new AssertionError("zero");
+        if (EntityFastPalette.create(ids,new SimpleBitStorage(4,64),palette) != null)
+            throw new AssertionError("biome");
+        var custom = new SimpleBitStorage(4,4096) { @Override public int get(int i) { return 0; } };
+        if (EntityFastPalette.create(ids,custom,palette) != null) throw new AssertionError("custom");
+        var random = new Random(817);
+        for (int bits=4; bits<=32; ++bits) {
+            var storage = new SimpleBitStorage(bits,4096);
+            var view = EntityFastPalette.create(storage,storage,palette);
+            if (view.source != storage) throw new AssertionError("snapshot");
+            for (int i=0; i<4096; ++i) storage.set(i, random.nextInt(16));
+            for (int i=0; i<4096; ++i) {
+                if (view.read(i) != palette.valueFor(storage.get(i))) throw new AssertionError("packed");
+                storage.set(i, random.nextInt(16));
+                if (view.read(i) != palette.valueFor(storage.get(i))) throw new AssertionError("live");
+            }
+        }
+        System.out.println("PASS packed palette target, 237568 live reads, zero storage and custom fallback");
+    }
+
+    private static void frost() throws Exception {
+        var living = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader("net/minecraft/world/entity/LivingEntity").accept(living, 0);
+        var tick = living.methods.stream().filter(m -> m.name.equals("aiStep") && m.desc.equals("()V"))
+            .findFirst().orElseThrow();
+        var guard = living.methods.stream().filter(m -> m.name.equals("tryAddFrost") && m.desc.equals("()V"))
+            .findFirst().orElseThrow();
+        var order = new ArrayList<String>();
+        for (var insn : tick.instructions)
+            if (insn instanceof org.objectweb.asm.tree.MethodInsnNode m
+                    && (m.name.equals("removeFrost") || m.name.equals("tryAddFrost"))) order.add(m.name);
+        if (!order.equals(List.of("removeFrost","tryAddFrost"))) throw new AssertionError("frost order");
+        // Both air and non-positive frozen ticks must lead straight to the
+        // same return, before the first attribute lookup in the bundled jar.
+        var prefix = new ArrayList<String>();
+        org.objectweb.asm.tree.LabelNode end = null;
+        for (var insn : guard.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.MethodInsnNode m) prefix.add(m.name);
+            if (insn instanceof org.objectweb.asm.tree.JumpInsnNode jump) {
+                if (end == null) {
+                    if (jump.getOpcode() != org.objectweb.asm.Opcodes.IFNE) throw new AssertionError("air");
+                    end = jump.label;
+                } else {
+                    if (jump.label != end || jump.getOpcode() != org.objectweb.asm.Opcodes.IFLE)
+                        throw new AssertionError("frozen guard");
+                    break;
+                }
+            }
+        }
+        if (!prefix.equals(List.of("getBlockStateOnLegacy","isAir","getTicksFrozen")) || end == null)
+            throw new AssertionError("frost prefix " + prefix);
+        var next = end.getNext();
+        while (next.getOpcode() < 0) next = next.getNext();
+        if (next.getOpcode() != org.objectweb.asm.Opcodes.RETURN) throw new AssertionError("frost tail");
+        System.out.println("PASS unfrozen mob guard, powder-snow modifier removal and application order");
+    }
+
+    private static void targets() throws Exception {
+        // The mirror requires all mutations to go through the two replace overloads.
+        var counts = new HashMap<String, Integer>();
+        // Mixin's selector can stop at the first overload. Check the actual
+        // annotation against the descriptor that contains each array write.
+        var mixin = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(EntityFastChunkSlotsMixin.class.getName()).accept(mixin, 0);
+        var selectors = new HashMap<String, String>();
+        for (var method : mixin.methods) {
+            if (method.visibleAnnotations == null) continue;
+            for (var annotation : method.visibleAnnotations) {
+                if (!annotation.desc.endsWith("/Redirect;")) continue;
+                var target = (List<?>)annotation.values.get(annotation.values.indexOf("method") + 1);
+                var at = (org.objectweb.asm.tree.AnnotationNode)annotation.values.get(annotation.values.indexOf("at") + 1);
+                selectors.put((String)at.values.get(at.values.indexOf("target") + 1), (String)target.getFirst());
+            }
+        }
+        for (String owner : List.of("net/minecraft/client/multiplayer/ClientChunkCache$Storage",
+                "net/minecraft/client/multiplayer/ClientChunkCache",
+                "net/minecraft/world/level/chunk/LevelChunk", "net/minecraft/world/level/Level")) {
+            var node = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(owner).accept(node, 0);
+            for (var method : node.methods) {
+                for (var insn : method.instructions) {
+                    if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call)) continue;
+                    if (owner.endsWith("Level") && call.owner.equals(owner) && call.name.equals("isOutsideBuildHeight")
+                            && (method.name.equals("getBlockState") || method.name.equals("getFluidState")))
+                        counts.merge("bounds", 1, Integer::sum);
+                    if (owner.endsWith("/LevelChunk") && call.owner.equals(owner) && call.name.equals("getSectionIndex")
+                            && (method.name.equals("getBlockState") || method.name.equals("getFluidState")))
+                        counts.merge("index", 1, Integer::sum);
+                    if (!call.owner.equals("java/util/concurrent/atomic/AtomicReferenceArray")) continue;
+                    if (call.name.equals("get") && method.name.equals("getChunk")) counts.merge("read", 1, Integer::sum);
+                    if (Set.of("get", "<init>", "length").contains(call.name)) continue;
+                    if (!owner.endsWith("$Storage") || !method.name.equals("replace"))
+                        throw new AssertionError("unchecked storage mutation " + method.name + " " + call.name);
+                    String invoke = "L" + call.owner + ";" + call.name + call.desc;
+                    if (!(method.name + method.desc).equals(selectors.get(invoke)))
+                        throw new AssertionError("ambiguous storage overload for " + invoke);
+                    counts.merge(call.name, 1, Integer::sum);
+                }
+            }
+        }
+        if (!counts.equals(Map.of("bounds", 2, "index", 2, "read", 1, "compareAndSet", 1, "getAndSet", 1)))
+            throw new AssertionError("redirects " + counts);
+    }
+
+    public static void main(String[] args) throws Exception {
+        System.setProperty("java.vm.name", "Zero test");
+        palette();
+        frost();
+        targets();
+        slots();
+        sections();
+        System.out.println("PASS: redirect targets, 100000 slot mutations, foreign-writer fallback and 50000 section queries");
+    }
+}

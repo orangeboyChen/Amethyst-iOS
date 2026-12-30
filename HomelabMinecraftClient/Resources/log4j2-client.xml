@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gate TRACE/DEBUG at the logger, before constructing events for every
+     NeoForge subscriber. UIKit already captures the console in game.log. -->
+<Configuration status="warn" shutdownHook="disable">
+    <Appenders>
+        <Console name="GameLog" target="SYSTEM_OUT">
+            <PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level] [%logger{1}]: %msg%n%throwable"/>
+        </Console>
+        <RollingRandomAccessFile name="Latest" fileName="logs/latest.log"
+                filePattern="logs/%d{yyyy-MM-dd}-%i.log.gz">
+            <PatternLayout pattern="[%d{ddMMMyyyy HH:mm:ss.SSS}] [%t/%level] [%logger/%marker]: %msg%n%throwable"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy/>
+                <OnStartupTriggeringPolicy/>
+            </Policies>
+            <DefaultRolloverStrategy max="99" fileIndex="min"/>
+        </RollingRandomAccessFile>
+    </Appenders>
+    <Loggers>
+        <Root level="info">
+            <AppenderRef ref="GameLog"/>
+            <AppenderRef ref="Latest"/>
+        </Root>
+    </Loggers>
+</Configuration>

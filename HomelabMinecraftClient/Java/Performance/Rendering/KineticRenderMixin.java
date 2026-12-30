@@ -1,0 +1,151 @@
+package com.nowcent.homelab.minecraftclient.performance.mixin;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.nowcent.homelab.minecraftclient.performance.HudBatch;
+import com.nowcent.homelab.minecraftclient.performance.NativePart;
+import com.nowcent.homelab.minecraftclient.performance.KineticRotation;
+import com.nowcent.homelab.minecraftclient.performance.MachineLoad;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.KineticDebugger;
+import net.createmod.catnip.animation.AnimationTickHolder;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorRenderer;
+import com.simibubi.create.content.kinetics.simpleRelays.BracketedKineticBlockEntityRenderer;
+import dev.engine_room.flywheel.lib.transform.Affine;
+import dev.engine_room.flywheel.lib.util.ShadersModHelper;
+import java.util.IdentityHashMap;
+import net.createmod.catnip.render.ShadeSeparatingSuperByteBuffer;
+import net.createmod.catnip.render.SuperByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.*;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Pseudo
+@Mixin(targets = "com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer", remap = false)
+abstract class KineticRenderMixin {
+    @Unique private static final boolean homelab$reuse = HudBatch.enabled
+        && !Boolean.getBoolean("homelab.disableKineticReuse");
+    @Unique private static final boolean homelab$profile = "1".equals(System.getenv("HOMELAB_PROFILE"));
+    @Unique private static final KineticRotation homelab$rotations = new KineticRotation();
+    @Unique private static int homelab$hits, homelab$rotated;
+    @Unique private static final boolean homelab$nativeShafts = !Boolean.getBoolean("homelab.disableNativeShafts");
+    @Unique private static final boolean homelab$instances = !Boolean.getBoolean("homelab.disableInstances");
+    @Unique private static SuperByteBuffer homelab$target;
+    @Unique private static Direction homelab$direction;
+    @Unique private static float homelab$angle;
+    @Unique private int homelab$frame;
+    @Unique private BlockState homelab$lastState;
+    @Unique private SuperByteBuffer homelab$lastMesh;
+    @Unique private RenderType homelab$lastLayer;
+    @Unique private final IdentityHashMap<BlockState,SuperByteBuffer> homelab$meshes = new IdentityHashMap<>();
+    @Unique private final IdentityHashMap<BlockState,RenderType> homelab$layers = new IdentityHashMap<>();
+    @Shadow protected abstract RenderType getRenderType(KineticBlockEntity entity, BlockState state);
+    @Shadow protected abstract SuperByteBuffer getRotatedModel(KineticBlockEntity entity, BlockState state);
+
+    // Enter only after Create has declined Flywheel visualization. These two
+    // renderers select their layer (seed 42, EMPTY data) and mesh by state.
+    // Each instance still runs Create's live lighting, animation and tint.
+    @Inject(method = "renderSafe(Lcom/simibubi/create/content/kinetics/base/KineticBlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II)V",
+        at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/kinetics/base/KineticBlockEntityRenderer;getRenderedBlockState(Lcom/simibubi/create/content/kinetics/base/KineticBlockEntity;)Lnet/minecraft/world/level/block/state/BlockState;"),
+        cancellable = true, require = 1, allow = 1)
+    private void homelab$instance(KineticBlockEntity entity, float partial, PoseStack pose,
+                                   MultiBufferSource buffers, int light, int overlay, CallbackInfo ci) {
+        Class<?> type = getClass();
+        if (!homelab$reuse || (type != CreativeMotorRenderer.class && type != BracketedKineticBlockEntityRenderer.class)
+                || !RenderSystem.isOnRenderThread() || ShadersModHelper.isShaderPackInUse()
+                || entity.getLevel() == null || entity.getLevel() != Minecraft.getInstance().level) return;
+        int frame = MachineLoad.frameId();
+        if (frame != homelab$frame) {
+            homelab$lastState = null;
+            homelab$lastMesh = null;
+            homelab$lastLayer = null;
+            homelab$meshes.clear();
+            homelab$layers.clear();
+            homelab$frame = frame;
+        }
+        BlockState state = entity.getBlockState();
+        boolean repeated = state == homelab$lastState;
+        SuperByteBuffer mesh = repeated ? homelab$lastMesh : homelab$meshes.get(state);
+        RenderType layer;
+        if (mesh == null) {
+            layer = getRenderType(entity, state);
+            mesh = getRotatedModel(entity, state);
+            if (mesh.getClass() == ShadeSeparatingSuperByteBuffer.class) {
+                homelab$layers.put(state, layer);
+                homelab$meshes.put(state, mesh);
+            }
+        } else {
+            layer = repeated ? homelab$lastLayer : homelab$layers.get(state);
+            if (homelab$profile) homelab$hits++;
+        }
+        if (!repeated && mesh.getClass() == ShadeSeparatingSuperByteBuffer.class) {
+            homelab$lastState = state;
+            homelab$lastMesh = mesh;
+            homelab$lastLayer = layer;
+        }
+        var consumer = buffers.getBuffer(layer);
+        if (!homelab$nativeShafts || homelab$target != null || !(mesh instanceof NativePart.Spindle spindle)) {
+            KineticBlockEntityRenderer.renderRotatingBuffer(entity, mesh, pose, consumer, light);
+        } else {
+            // Only the plain, white, unmodified mesh can be instanced. Debug
+            // and stress effects must run Create's original color transform.
+            if (homelab$instances && !KineticDebugger.isActive()
+                    && ((KineticStressAccess)((KineticEffectsAccess)entity).homelab$effects()).homelab$stress() == 0) {
+                var axis = KineticBlockEntityRenderer.getRotationAxisOf(entity);
+                float time = AnimationTickHolder.getRenderTime(entity.getLevel());
+                float offset = KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, entity.getBlockPos(), axis);
+                if (spindle.homelab$instance(pose, consumer, light, axis.ordinal(), time, entity.getSpeed(), offset)) {
+                    ci.cancel();
+                    return;
+                }
+            }
+            // Preserve Create's animation clock, stress/debug colors and light.
+            // Only the centered rotation may be deferred to this one draw.
+            homelab$target = mesh;
+            Direction direction;
+            float angle;
+            try {
+                KineticBlockEntityRenderer.standardKineticRotationTransform(mesh, entity, light);
+                direction = homelab$direction;
+                angle = homelab$angle;
+            } finally {
+                homelab$target = null;
+                homelab$direction = null;
+            }
+            if (direction == null || !spindle.homelab$submit(pose, consumer, direction.getAxis().ordinal(), angle)) {
+                if (direction != null) mesh.rotateCentered(angle, direction);
+                mesh.renderInto(pose, consumer);
+            }
+        }
+        ci.cancel();
+    }
+
+    @Redirect(method = "kineticRotationTransform", require = 1, allow = 1, at = @At(value = "INVOKE",
+        target = "Lnet/createmod/catnip/render/SuperByteBuffer;rotateCentered(FLnet/minecraft/core/Direction;)Ldev/engine_room/flywheel/lib/transform/Affine;"))
+    private static Affine<?> homelab$rotate(SuperByteBuffer mesh, float angle, Direction direction) {
+        if (!homelab$reuse || mesh.getClass() != ShadeSeparatingSuperByteBuffer.class
+                || !RenderSystem.isOnRenderThread()) return mesh.rotateCentered(angle, direction);
+        var pose = ((KineticPoseAccess)mesh).homelab$transforms().last();
+        if (mesh == homelab$target && direction.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                && Math.abs(angle) <= 6.284f && homelab$rotations.identity(pose.pose(), pose.normal())) {
+            homelab$direction = direction;
+            homelab$angle = angle;
+            return mesh;
+        }
+        int slot = homelab$rotations.lookup(pose.pose(), pose.normal(), angle, direction.ordinal());
+        if (slot == KineticRotation.HIT) {
+            if (homelab$profile && ++homelab$rotated % 10000 == 0)
+                System.err.println("[Create] rotation reuse=" + homelab$rotated + " meshes=" + homelab$hits);
+            return mesh;
+        }
+        var result = mesh.rotateCentered(angle, direction);
+        if (slot >= 0) homelab$rotations.store(slot, pose.pose(), pose.normal(), angle, direction.ordinal());
+        return result;
+    }
+}

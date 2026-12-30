@@ -68,7 +68,11 @@ int pojavInitOpenGL() {
     }
     JNI_LWJGL_changeRenderer(renderer.UTF8String);
     // Preload renderer library
+#ifdef HOMELAB_STANDALONE
+    dlopen("@rpath/" ANGLE_LIBRARY_PATH, RTLD_GLOBAL);
+#else
     dlopen([NSString stringWithFormat:@"@rpath/%@", renderer].UTF8String, RTLD_GLOBAL);
+#endif
 
     return !br_init();
     //return 0;
