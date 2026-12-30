@@ -40,7 +40,11 @@ public final class MetalGeometry {
     private float[] states = new float[256];
     private int count, words, floats, queued;
     private java.util.IdentityHashMap<int[],Integer> templates;
-    private static int copies, repeats;
+    // Only adjacent reservations with identical templates, layouts and axes
+    // can share one command header. Other writers may interleave at any time.
+    private int[] runTemplate;
+    private int runHead, runEnd, runNext, runLength, runFlags;
+    private static int copies, repeats, joined;
     private ByteBuffer immediate;
     private static final boolean profile = "1".equals(System.getenv("HOMELAB_PROFILE"));
     private static boolean loggedTint, loggedDouble;
@@ -109,20 +113,61 @@ public final class MetalGeometry {
             if (batch == null) return false;
             stride = 32;
         }
-        if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
-        Integer saved = batch.templates.get(vertices);
         int length = 37 + (int)state[36];
-        if (!batch.add(consumer, 0, vertices.length/9, length+3, saved == null ? vertices.length : 0,
-                       light, -1, stride | ((9+axis)<<7))) return false;
-        if (saved == null) {
-            int start = batch.words - vertices.length;
-            System.arraycopy(vertices, 0, batch.data, start, vertices.length);
-            batch.templates.put(vertices, start);
-            if (profile) copies++;
+        int flags = stride | ((9+axis)<<7);
+        int n = vertices.length/9;
+        boolean runs = ClientRenderOptions.machineRuns;
+        if (runs && batch.runTemplate == vertices && batch.runNext == batch.count
+                && batch.runLength == length && batch.runFlags == flags
+                && batch.count < 4096 && batch.floats + length + 3 <= batch.states.length
+                && batch.count*8 < batch.jobs.length && batch.floats + length + 3 <= 262144) {
+            int threshold = SharedGeometryStorage.VERTICES;
+            int offsetBytes = sink.homelab$reserve(n, batch.queued < threshold && batch.queued + n >= threshold);
+            int j = batch.count++ * 8;
+            batch.queued += n;
+            batch.jobs[j+5] = light;
+            if (offsetBytes == batch.runEnd) {
+                // The header stores the number of additional instances.
+                // Each child still owns its live transform, phase and light.
+                batch.jobs[batch.runHead+7] += 1 << 16;
+                if (profile && ++joined % 10000 == 0)
+                    System.err.println("[Create] joined=" + joined);
+            } else {
+                // A vanilla write can advance the same buffer without a job.
+                System.arraycopy(batch.jobs, batch.runHead, batch.jobs, j, 5);
+                batch.jobs[j+1] = offsetBytes;
+                batch.jobs[j+3] = batch.floats;
+                batch.jobs[j+6] = -1;
+                batch.jobs[j+7] = flags;
+                batch.runHead = j;
+            }
+            batch.floats += length+3;
+            batch.runEnd = offsetBytes + stride*n;
+            batch.runNext = batch.count;
         } else {
-            batch.jobs[(batch.count-1)*8+4] = saved;
-            if (profile && ++repeats % 25000 == 0)
-                System.err.println("[Create] instances=" + repeats + " template copies=" + copies);
+            if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
+            Integer saved = batch.templates.get(vertices);
+            if (!batch.add(consumer, 0, n, length+3, saved == null ? vertices.length : 0,
+                           light, -1, flags)) return false;
+            int j = (batch.count-1)*8;
+            if (saved == null) {
+                int start = batch.words - vertices.length;
+                System.arraycopy(vertices, 0, batch.data, start, vertices.length);
+                batch.templates.put(vertices, start);
+                if (profile) copies++;
+            } else {
+                batch.jobs[j+4] = saved;
+                if (profile && ++repeats % 25000 == 0)
+                    System.err.println("[Create] instances=" + repeats + " template copies=" + copies);
+            }
+            if (runs) {
+                batch.runTemplate = vertices;
+                batch.runHead = j;
+                batch.runEnd = batch.jobs[j+1] + stride*n;
+                batch.runLength = length;
+                batch.runFlags = flags;
+                batch.runNext = batch.count;
+            }
         }
         System.arraycopy(state, 0, batch.states, batch.floats-length-3, length);
         batch.states[batch.floats-3] = time;
@@ -272,35 +317,52 @@ public final class MetalGeometry {
 
     public static boolean enabled() { return submit != null; }
 
-    private static int groups, groupedParts;
+    private static int groups, groupedParts, reusedRigs, copiedRigs;
 
     // Reserve a single continuous range. The native reader expands this
     // descriptor in place before dispatching the ordinary CPU/Metal jobs.
     public static boolean body(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
                                int[][] meshes, int first, int end, int light, int overlay, int color,
                                boolean trusted) {
-        return packBody(consumer, pose, pieces, null, meshes, first, end, (end-first)*216,
+        return packBody(consumer, pose, pieces, null, meshes, first, end, (end-first)*216, null,
             light, overlay, color, trusted);
     }
 
     public static boolean rig(VertexConsumer consumer, PoseStack.Pose pose, ModelPart[] rig,
-                              int[][] meshes, int n, int words, int light, int overlay, int color, boolean trusted) {
-        return packBody(consumer, pose, null, rig, meshes, 0, n, words, light, overlay, color, trusted);
+                              int[][] meshes, int n, int words, int[] template, int light, int overlay, int color, boolean trusted) {
+        return packBody(consumer, pose, null, rig, meshes, 0, n, words, template, light, overlay, color, trusted);
     }
 
     private static boolean packBody(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
-                                    ModelPart[] rig, int[][] meshes, int first, int end, int words,
+                                    ModelPart[] rig, int[][] meshes, int first, int end, int words, int[] template,
                                     int light, int overlay, int color, boolean trusted) {
         int n = end - first;
         MetalGeometry batch = get(consumer, DefaultVertexFormat.NEW_ENTITY, 36);
         if (batch == null || n < 2 || n > 16 || batch.count > 4096-n
-                || batch.floats > 262144-n*36 || batch.words > 1048576-words) return false;
+                || batch.floats > 262144-n*36) return false;
+        // Each animal has its own output and state span. Only the immutable
+        // local cube data can alias, and only within this open batch.
+        Integer saved = null;
+        if (template != null) {
+            if (template.length != words) return false;
+            if (batch.templates == null) batch.templates = new java.util.IdentityHashMap<>(8);
+            saved = batch.templates.get(template);
+        }
+        if (saved == null && batch.words > 1048576-words) return false;
         if (batch.jobs.length < (batch.count+n)*8)
             batch.jobs = Arrays.copyOf(batch.jobs, Math.max(batch.jobs.length*2, (batch.count+n)*8));
         if (batch.states.length < batch.floats + n*36)
             batch.states = Arrays.copyOf(batch.states, Math.max(batch.states.length*2, batch.floats+n*36));
         int base = batch.floats, offset = batch.words;
-        if (!batch.add(consumer,3,words/9,36*n,words,light,overlay,color)) return false;
+        if (!batch.add(consumer,3,words/9,36*n,saved == null ? words : 0,light,overlay,color)) return false;
+        if (saved != null) {
+            batch.jobs[(batch.count-1)*8+4] = saved;
+            if (profile) reusedRigs++;
+        } else if (template != null) {
+            System.arraycopy(template,0,batch.data,offset,words);
+            batch.templates.put(template,offset);
+            if (profile) copiedRigs++;
+        }
         batch.count += n-1;
         float[] s = batch.states;
         pose.pose().get(s,base);
@@ -312,10 +374,12 @@ public final class MetalGeometry {
         if (compound) s[base+26] = n;
         for (int i=first; i<end; i++, base+=36) {
             ModelPart part = rig == null ? pieces.get(i) : rig[i];
-            int length = meshes[i].length;
-            if (compound) s[base+25] = length / 216;
-            System.arraycopy(meshes[i],0,batch.data,offset,length);
-            offset += length;
+            if (compound) s[base+25] = meshes[i].length / 216;
+            if (template == null) {
+                int length = meshes[i].length;
+                System.arraycopy(meshes[i],0,batch.data,offset,length);
+                offset += length;
+            }
             s[base+30] = part.x*.0625f;
             s[base+31] = part.y*.0625f;
             s[base+32] = part.z*.0625f;
@@ -326,7 +390,8 @@ public final class MetalGeometry {
         if (profile) {
             groupedParts += n;
             if (++groups % 10000 == 0)
-                System.err.println("[Geometry] animal groups=" + groups + " parts=" + groupedParts);
+                System.err.println("[Geometry] animal groups=" + groups + " parts=" + groupedParts
+                    + " shared=" + reusedRigs + " staged=" + copiedRigs);
         }
         return true;
     }
@@ -407,6 +472,7 @@ public final class MetalGeometry {
 
     private void recycle() {
         if (templates != null && !templates.isEmpty()) templates.clear();
+        runTemplate = null;
         count = words = floats = queued = 0;
         if (pool.size() >= 12) return;
         if (large()) {

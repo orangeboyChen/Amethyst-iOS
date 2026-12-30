@@ -53,6 +53,8 @@
     "ShaderSamplersMixin",
     "MobInterpolation",
     "LimbRotationMixin",
+    "EntityListAccess",
+    "EntityIterationMixin",
     "EntitySupportMixin",
     "EntityFastChunkSlotsMixin",
     "EntityFastChunkHeightMixin",

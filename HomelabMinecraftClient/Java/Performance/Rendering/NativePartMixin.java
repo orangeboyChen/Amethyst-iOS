@@ -1,6 +1,8 @@
 package com.nowcent.homelab.minecraftclient.performance.mixin;
 
+import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import com.mojang.blaze3d.vertex.*;
 import com.nowcent.homelab.minecraftclient.performance.MetalGeometry;
 import com.nowcent.homelab.minecraftclient.performance.NativePart;
@@ -34,13 +36,29 @@ abstract class NativePartMixin implements NativePart.Leaf {
 
     @Unique private ModelPart.Cube[] homelab$pieces;
     @Unique private int[] homelab$joined;
+    @Unique private List<ModelPart.Cube> homelab$frozenList;
+    @Unique private int[] homelab$frozenMesh;
 
     // Multiple cubes on one bone share one transform. Check ordered cube
     // identities every draw, even if a mod mutates the existing list in place.
     @Override
     public int[] homelab$boneMesh() {
+        // Vanilla baked lists are immutable. Identity is sufficient only
+        // for those lists. Mutable replacements still check every cube.
+        if (ClientRenderOptions.animalTemplates && cubes == homelab$frozenList) {
+            return visible && !skipDraw && children.isEmpty() && xScale == 1 && yScale == 1 && zScale == 1
+                && xRot >= -6.284f && xRot <= 6.284f && yRot >= -6.284f && yRot <= 6.284f
+                && zRot >= -6.284f && zRot <= 6.284f ? homelab$frozenMesh : null;
+        }
         int count = cubes.size();
-        if (count == 1) return homelab$bodyCube();
+        if (count == 1) {
+            var mesh = homelab$bodyCube();
+            if (ClientRenderOptions.animalTemplates && mesh != null && cubes instanceof ImmutableList<?>) {
+                homelab$frozenList = cubes;
+                homelab$frozenMesh = mesh;
+            }
+            return mesh;
+        }
         if (count < 2 || count > 8 || !visible || skipDraw || !children.isEmpty()
                 || xScale != 1 || yScale != 1 || zScale != 1
                 || !(Math.abs(xRot) <= 6.284f && Math.abs(yRot) <= 6.284f && Math.abs(zRot) <= 6.284f))
@@ -61,6 +79,10 @@ abstract class NativePartMixin implements NativePart.Leaf {
             System.arraycopy(data, 0, joined, 216*i, 216);
         }
         homelab$pieces = pieces;
+        if (ClientRenderOptions.animalTemplates && cubes instanceof ImmutableList<?>) {
+            homelab$frozenList = cubes;
+            homelab$frozenMesh = joined;
+        }
         return homelab$joined = joined;
     }
 

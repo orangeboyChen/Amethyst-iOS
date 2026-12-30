@@ -162,7 +162,9 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
         int kind = job[0], n = job[2], s = job[3], v = job[4], flags = job[7];
         if (kind < 0 || kind >= geometryKinds || n < 4 || n > 65536 || n%4 || s < 0 || s > floats || v < 0 ||
             job[1] < end || job[1]%4 || (kind == 2 && n != 4)) return JNI_FALSE;
-        unsigned mode = kind == 0 ? (unsigned)flags >> 7 : 0;
+        unsigned run = kind == 0 ? (unsigned)flags >> 16 : 0;
+        unsigned mode = kind == 0 ? ((unsigned)flags & 0xffff) >> 7 : 0;
+        if (run && (mode < 9 || run >= (unsigned)(count-i))) return JNI_FALSE;
         if (mode == 8 || mode > 11 || s < stateEnd) return JNI_FALSE;
         int stride = kind == 2 ? 28 : kind == 4 ? 32 : (kind == 0 ? (flags & 63) : 36);
         if (kind == 0 && stride != 32 && stride != 36) return JNI_FALSE;
@@ -223,6 +225,23 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
                 // Plain Create instances supply the animation clock, speed
                 // and position-dependent offset. Keep Java float order.
                 if (extra || stateEnd > floats-3) return JNI_FALSE;
+                // Expand a contiguous run in scratch space, before any CPU
+                // or GPU writes. A later child can never change its own span.
+                if (run) {
+                    int width = stateEnd+3-s, step = n*stride;
+                    if (run > (unsigned)((floats-s)/width-1)
+                            || run > (unsigned)((bytes-job[1])/step-1)) return JNI_FALSE;
+                    for (unsigned k=1; k<=run; k++) {
+                        jint *child = job + k*8;
+                        int at = s + (int)k*width;
+                        if (states[at+36] != swaps) return JNI_FALSE;
+                        memcpy(child, job, 5*sizeof(*job));
+                        child[1] += (int)k*step;
+                        child[3] = at;
+                        child[6] = job[6];
+                        child[7] = flags & 0xffff;
+                    }
+                }
                 const float *instance = states + stateEnd;
                 float angle = spindleAngle(instance[0],instance[1],instance[2]);
                 if (!isfinite(angle)) return JNI_FALSE;

@@ -8,6 +8,9 @@ public final class ClientRenderOptions {
     public static final boolean mobStep = !Boolean.getBoolean("homelab.disableMobStep");
     public static final boolean irisLayers = !Boolean.getBoolean("homelab.disableIrisLayers");
     public static final boolean driveLight = !Boolean.getBoolean("homelab.disableDriveLight");
+    public static final boolean machineRuns = !Boolean.getBoolean("homelab.disableMachineRuns");
+    public static final boolean entityQueries = !Boolean.getBoolean("homelab.disableEntityQueries");
+    public static final boolean animalTemplates = !Boolean.getBoolean("homelab.disableAnimalTemplates");
     private ClientRenderOptions() {}
     public static final boolean dryEyes = !Boolean.getBoolean("homelab.disableDryEyes");
     public static final boolean contacts = Boolean.getBoolean("homelab.enableItemContacts");

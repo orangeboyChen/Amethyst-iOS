@@ -99,6 +99,12 @@ Repeated mechanical draws can look up a registered solid or cutout layer directl
 
 The mechanical light probe samples the current light engine's visible section data before falling back to the game getter. Both dynamic emission and emissive rendering remain live. Set `-Dhomelab.disableDriveLight=true` to restore the game getter.
 
+Consecutive Create instances with identical templates, axes, formats and state lengths share a command header. Every draw still reserves its own output range and supplies a separate pose, light and phase. Native code expands validated runs before CPU or Metal execution. An intervening vertex write starts a new run. Use `-Dhomelab.disableMachineRuns=true` to compare separate commands.
+
+Adult animal models reuse their ordered parts and share local cube vertices within each open geometry batch. Bone poses, visibility, light, overlay and tint remain per draw. Mutable cube lists retain their ordered identity checks. Set `-Dhomelab.disableAnimalTemplates=true` to disable this reuse.
+
+The entity section query uses a read-only traversal of the backing list with the original fail-fast iterator semantics. Small client mob and dropped item moves check fire and lava in loaded cells in the same order as the game stream. The game supplies the predicate and still performs every movement and collision response. Use `-Dhomelab.disableEntityQueries=true` to compare the original queries.
+
 The default item path packs plain faces directly into unused batch storage. Only a complete list reserves output vertices. Tinted faces, glint writers, custom quads and nonstandard lists keep their existing rendering paths. Use `-Dhomelab.disablePlainItems=true` for comparisons.
 
 Adult cows, sheep, pigs and chickens can submit their head and body in one native batch. The client checks each bone and its ordered cube identities before drawing. Up to 16 bones can share a parent pose, with up to eight complete cubes per bone. Native code validates the ranges and composes each live local pose before the existing CPU or Metal backend consumes the jobs. Babies, modified parts with children, scaled parts and unsupported models keep the regular traversal. Use `-Dhomelab.disableAnimalRig=true` to disable this optimization.

@@ -31,6 +31,9 @@ abstract class AnimalBodyMixin {
     @Unique private final ModelPart[] homelab$rig = new ModelPart[16];
     @Unique private static final boolean homelab$trace = "1".equals(System.getenv("HOMELAB_PROFILE"));
     @Unique private static int homelab$rigs, homelab$multi;
+    @Unique private int homelab$boneCount;
+    @Unique private final int[][] homelab$adultMeshes = new int[16][];
+    @Unique private int[] homelab$template;
 
     // Only the adult branch uses a single parent for both lists. Validate
     // everything before reserving vertices, so a rejected rig draws once.
@@ -46,23 +49,49 @@ abstract class AnimalBodyMixin {
                 || consumer.getClass() != BufferBuilder.class || !MetalGeometry.enabled()
                 || !RenderSystem.isOnRenderThread() || ShadersModHelper.isShaderPackInUse()) return;
         var pose = stack.last();
-        if ((pose.pose().properties() & Matrix4f.PROPERTY_AFFINE) == 0
-                || !(headParts() instanceof ImmutableList<ModelPart> head)
-                || !(bodyParts() instanceof ImmutableList<ModelPart> body)) return;
-        int h = head.size(), n = h + body.size();
-        if (h < 1 || n <= h || n > homelab$rig.length) return;
+        if ((pose.pose().properties() & Matrix4f.PROPERTY_AFFINE) == 0) return;
+        // The five exact models above build their lists from final fields.
+        // Keep the order per model, but always read current poses, visibility,
+        // child maps and geometry. The baby branch owns separate scratch space.
+        boolean reuse = ClientRenderOptions.animalTemplates;
+        int n = reuse ? homelab$boneCount : 0;
+        if (n == 0) {
+            if (!(headParts() instanceof ImmutableList<ModelPart> head)
+                    || !(bodyParts() instanceof ImmutableList<ModelPart> body)) return;
+            int h = head.size();
+            n = h + body.size();
+            if (h < 1 || n <= h || n > homelab$rig.length) return;
+            homelab$boneCount = 0;
+            for (int i=0; i<n; i++) {
+                ModelPart part = i < h ? head.get(i) : body.get(i-h);
+                if (part.getClass() != ModelPart.class) return;
+                homelab$rig[i] = part;
+            }
+            if (reuse) homelab$boneCount = n;
+        }
         int words = 0;
         for (int i=0; i<n; i++) {
-            ModelPart part = i < h ? head.get(i) : body.get(i-h);
-            if (part.getClass() != ModelPart.class) return;
-            int[] vertices = ((NativePart.Leaf)(Object)part).homelab$boneMesh();
+            int[] vertices = ((NativePart.Leaf)(Object)homelab$rig[i]).homelab$boneMesh();
             if (vertices == null || vertices.length == 0 || vertices.length % 216 != 0) return;
-            homelab$rig[i] = part;
-            homelab$meshes[i] = vertices;
+            if (homelab$adultMeshes[i] != vertices) {
+                homelab$template = null;
+                homelab$adultMeshes[i] = vertices;
+            }
             words += vertices.length;
         }
-        if (!MetalGeometry.rig(consumer, pose, homelab$rig, homelab$meshes, n, words,
-                light, overlay, ColorARGB.toABGR(color), ((PoseAccess)(Object)pose).homelab$trustedNormals())) return;
+        if (reuse && (homelab$template == null || homelab$template.length != words)) {
+            int[] joined = new int[words];
+            int at = 0;
+            for (int i=0; i<n; i++) {
+                int[] mesh = homelab$adultMeshes[i];
+                System.arraycopy(mesh, 0, joined, at, mesh.length);
+                at += mesh.length;
+            }
+            homelab$template = joined;
+        }
+        if (!MetalGeometry.rig(consumer, pose, homelab$rig, homelab$adultMeshes, n, words,
+                reuse ? homelab$template : null, light, overlay, ColorARGB.toABGR(color),
+                ((PoseAccess)(Object)pose).homelab$trustedNormals())) return;
         if (homelab$trace) {
             if (words > n*216) homelab$multi++;
             if (++homelab$rigs % 2000 == 0)

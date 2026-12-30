@@ -254,7 +254,55 @@ public final class EntityFastCheck {
         System.out.println("PASS four vanilla mobs inherit the same interpolation and position setters");
     }
 
+    private static org.objectweb.asm.tree.AbstractInsnNode nextOperation(org.objectweb.asm.tree.AbstractInsnNode i) {
+        do { i = i.getNext(); } while (i != null && i.getOpcode() < 0);
+        return i;
+    }
+
+    private static void movementQueries() throws Exception {
+        var entity = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader("net/minecraft/world/entity/Entity").accept(entity, 0);
+        var move = entity.methods.stream().filter(m -> m.name.equals("move")).findFirst().orElseThrow();
+        int pairs = 0;
+        for (var i : move.instructions) {
+            if (i instanceof org.objectweb.asm.tree.MethodInsnNode c && c.name.equals("getBlockStatesIfLoaded")) {
+                if (!(nextOperation(i) instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode test)
+                        || !test.name.equals("test") || !(nextOperation(test) instanceof org.objectweb.asm.tree.MethodInsnNode end)
+                        || !end.owner.equals("java/util/stream/Stream") || !end.name.equals("noneMatch"))
+                    throw new AssertionError("movement stream escapes");
+                pairs++;
+            }
+        }
+        if (pairs != 1) throw new AssertionError("movement stream count");
+        var section = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader("net/minecraft/world/level/entity/EntitySection").accept(section, 0);
+        var query = section.methods.stream().filter(m -> m.name.equals("getEntities")
+                && m.desc.startsWith("(Lnet/minecraft/world/phys/AABB;")).findFirst().orElseThrow();
+        var calls = new ArrayList<String>();
+        for (var i : query.instructions)
+            if (i instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.name);
+        if (!calls.equals(List.of("iterator","hasNext","next","getBoundingBox","intersects","accept","shouldAbort")))
+            throw new AssertionError("entity iterator escaped or changed "+calls);
+        var random = new Random(2000);
+        for (int n=0; n<5000; ++n) {
+            double x = random.nextInt(96)-48+random.nextDouble();
+            double y = random.nextInt(96)-48+random.nextDouble();
+            double z = random.nextInt(96)-48+random.nextDouble();
+            var box = new AABB(x,y,z,Math.ceil(x)+n%2,y+random.nextDouble()*3,z+random.nextDouble()*2);
+            var order = new ArrayList<Long>();
+            for (int k=(int)Math.floor(box.minZ); k<=Math.floor(box.maxZ); k++)
+                for (int j=(int)Math.floor(box.minY); j<=Math.floor(box.maxY); j++)
+                    for (int i=(int)Math.floor(box.minX); i<=Math.floor(box.maxX); i++)
+                        order.add(net.minecraft.core.BlockPos.asLong(i,j,k));
+            var original = net.minecraft.core.BlockPos.betweenClosedStream(box)
+                .map(pos -> pos.asLong()).toList();
+            if (!original.equals(order)) throw new AssertionError("movement box "+box);
+        }
+        System.out.println("PASS read-only entity iteration, movement predicate and 5000 inclusive block traversals");
+    }
+
     public static void main(String[] args) throws Exception {
+        movementQueries();
         normalMobSteps();
         System.setProperty("java.vm.name", "Zero test");
         palette();

@@ -98,6 +98,48 @@ final class NativePoseCheck {
         System.out.println("PASS JNI centered spindle rotations against JOML, 4096 trials");
     }
 
+    private static void machineRuns() {
+        Random rnd = new Random(51);
+        for (int stride : new int[]{32,36}) for (int n=2; n<=64; n++) {
+            int[] jobs = new int[8*n];
+            int flags = stride | (9+n%3)<<7;
+            float[] states = new float[41*n];
+            int bytes = 4*n*stride;
+            var expected = ByteBuffer.allocateDirect(bytes);
+            var actual = ByteBuffer.allocateDirect(bytes);
+            for (int k=0; k<n; k++) {
+                int s=41*k;
+                int[] job = {0,4*stride*k,4,s,0,LIGHT-16*(k%16),-1,flags};
+                System.arraycopy(job,0,jobs,8*k,8);
+                new Matrix4f().translation(k,n,2).rotateY(.71f).get(states,s);
+                new Matrix3f().rotateY(.71f).get(states,s+16);
+                Arrays.fill(states,s+31,s+37,1f);
+                states[s+37]=2;
+                states[s+38]=rnd.nextFloat(0,65536);
+                states[s+39]=rnd.nextFloat(-256,256);
+                states[s+40]=rnd.nextFloat(-180,180);
+            }
+            if (!MeshBatch.geometry(jobs,n,states,states.length,DATA,36,expected))
+                throw new AssertionError("Reference machine draws rejected");
+            for (int k=1; k<n; k++) {
+                Arrays.fill(jobs,k*8,k*8+8,-777);
+                jobs[k*8+5]=LIGHT-16*(k%16);
+            }
+            jobs[7] |= (n-1)<<16;
+            if (!MeshBatch.geometry(jobs,n,states,states.length,DATA,36,actual)
+                    || expected.mismatch(actual)!=-1) throw new AssertionError("Run mismatch " + n);
+            actual.putInt(0,GUARD);
+            if (MeshBatch.geometry(jobs,n-1,states,states.length,DATA,36,actual)
+                    || MeshBatch.geometry(jobs,n,states,states.length-1,DATA,36,actual)
+                    || MeshBatch.geometry(jobs,n,states,states.length,DATA,36,actual.slice(0,bytes-4)))
+                throw new AssertionError("Accepted a truncated instance run");
+            states[states.length-5]=0;
+            if (MeshBatch.geometry(jobs,n,states,states.length,DATA,36,actual) || actual.getInt(0)!=GUARD)
+                throw new AssertionError("Inconsistent shade count or partial output");
+        }
+        System.out.println("PASS 126 Create runs in both formats, independent light, phase and malformed spans");
+    }
+
     // One copied template, three independent instances with different
     // transforms. Compare to separate draws using Create's original angle.
     private static void instances() {
@@ -229,6 +271,43 @@ final class NativePoseCheck {
         System.out.println("PASS 480 compound animal rigs vs separate draws and invalid span rejection");
     }
 
+    // Different tints, lights and moving limbs may read the same bytes.
+    // Compare shared geometry with independent copies including every output byte.
+    private static void sharedAnimals() {
+        for (int bones : new int[]{6,8}) for (int extras : new int[]{0,1,3}) {
+            int draws = 24, count = bones*draws, words = (bones+extras)*216;
+            int[] jobs = new int[count*8], vertices = new int[words*draws];
+            float[] poses = new float[36*count];
+            for (int i=0; i<words; i+=36) System.arraycopy(DATA,0,vertices,i,36);
+            for (int i=0; i<draws; i++) {
+                int j=i*bones*8, s=i*bones*36;
+                int[] job={3,4*i*words,words/9,s,i*words,LIGHT-i*16,OVERLAY+i,COLOR-i};
+                System.arraycopy(job,0,jobs,j,8);
+                System.arraycopy(vertices,0,vertices,i*words,words);
+                new Matrix4f().translation(i,2,-3).get(poses,s);
+                new Matrix3f().get(poses,s+16);
+                poses[s+26]=extras==0 ? 0 : bones;
+                poses[s+27]=poses[s+28]=1;
+                poses[s+29]=(extras==0 ? 4 : 6)+(i&1);
+                for (int k=0; k<bones; k++) {
+                    if (extras!=0) poses[s+36*k+25]=k==0 ? 1+extras : 1;
+                    poses[s+36*k+33]=(k+i)*.12f;
+                }
+            }
+            var expected=ByteBuffer.allocateDirect(vertices.length*4);
+            var actual=ByteBuffer.allocateDirect(expected.capacity());
+            if (!MeshBatch.geometry(jobs,count,poses,poses.length,vertices,vertices.length,expected))
+                throw new AssertionError("Unshared animals");
+            for (int i=0; i<draws; i++) jobs[8*i*bones+4]=0;
+            if (!MeshBatch.geometry(jobs,count,poses,poses.length,vertices,words,actual)
+                    || !expected.equals(actual)) throw new AssertionError("Shared animals");
+            actual.putInt(0,GUARD);
+            if (MeshBatch.geometry(jobs,count,poses,poses.length,vertices,words-1,actual)
+                    || actual.getInt(0)!=GUARD) throw new AssertionError("Truncated animal template");
+        }
+        System.out.println("PASS 144 shared animal draws vs separate meshes with live pose, light and color");
+    }
+
     public static void main(String[] args) {
         System.load(args[0]);
         for (int i = 0; i < 4; i++) {
@@ -242,8 +321,10 @@ final class NativePoseCheck {
         }
         spindle();
         instances();
+        machineRuns();
         groups();
         compound();
+        sharedAnimals();
         float half = (float)(Math.PI/2);
         float[] edges = {0, -0f, .00001f, half, half-.0001f, half+.0001f, -half, 2*half, -2*half, 4*half};
         for (boolean trusted : new boolean[]{false, true}) {

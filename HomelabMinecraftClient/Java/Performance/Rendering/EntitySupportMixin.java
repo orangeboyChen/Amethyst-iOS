@@ -3,6 +3,10 @@ package com.nowcent.homelab.minecraftclient.performance.mixin;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.CollisionSection;
 import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import java.util.List;
@@ -35,6 +39,64 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = Entity.class, remap = false)
 abstract class EntitySupportMixin {
+    @Unique private static int homelab$directMoves, homelab$checkedMoves;
+
+    // move() immediately calls noneMatch on this stream. Share the exact
+    // deflated box on the invocation stack, including on recursive moves.
+    // No stream or state escapes this pair of calls.
+    @Redirect(method = "move", require = 1, allow = 1, at = @At(value = "INVOKE", target =
+        "Lnet/minecraft/world/level/Level;getBlockStatesIfLoaded(Lnet/minecraft/world/phys/AABB;)Ljava/util/stream/Stream;"))
+    private Stream<BlockState> homelab$movementCells(Level world, AABB box,
+            @Share("movementBox") LocalRef<AABB> bounds) {
+        Entity self = (Entity)(Object)this;
+        if (ClientRenderOptions.entityQueries && HudBatch.enabled && world.getClass() == ClientLevel.class
+                && (self.getClass() == ItemEntity.class || self instanceof Mob)
+                && world == self.level() && box.minX >= -3e7 && box.maxX <= 3e7
+                && box.minY >= -3e7 && box.maxY <= 3e7 && box.minZ >= -3e7 && box.maxZ <= 3e7
+                && box.maxX-box.minX <= 2 && box.maxY-box.minY <= 3
+                && box.maxZ-box.minZ <= 2 && Minecraft.getInstance().isSameThread()) {
+            bounds.set(box);
+            return null;
+        }
+        return world.getBlockStatesIfLoaded(box);
+    }
+
+    @Redirect(method = "move", require = 1, allow = 1, at = @At(value = "INVOKE", target =
+        "Ljava/util/stream/Stream;noneMatch(Ljava/util/function/Predicate;)Z"))
+    private boolean homelab$movementFire(Stream<BlockState> cells, Predicate<BlockState> fire,
+            @Share("movementBox") LocalRef<AABB> bounds) {
+        if (cells != null) return cells.noneMatch(fire);
+        Level world = ((Entity)(Object)this).level();
+        AABB box = bounds.get();
+        boolean clear = homelab$noneMatch(world, box, fire);
+        if (homelab$traceDry) {
+            if ((homelab$directMoves & 63) == 0) {
+                if (clear != world.getBlockStatesIfLoaded(box).noneMatch(fire))
+                    throw new AssertionError("Movement fire scan mismatch");
+                homelab$checkedMoves++;
+            }
+            if (++homelab$directMoves % 1000 == 0)
+                System.err.println("[Collision] move probes=" + homelab$directMoves + " checked=" + homelab$checkedMoves);
+        }
+        return clear;
+    }
+
+    // LevelReader checks the whole range first. BlockPos.betweenClosedStream
+    // visits X first and includes the maximum cell on every axis.
+    @Unique
+    private static boolean homelab$noneMatch(Level world, AABB box, Predicate<BlockState> fire) {
+        int x0 = Mth.floor(box.minX), x1 = Mth.floor(box.maxX);
+        int y0 = Mth.floor(box.minY), y1 = Mth.floor(box.maxY);
+        int z0 = Mth.floor(box.minZ), z1 = Mth.floor(box.maxZ);
+        if (!world.hasChunksAt(x0, y0, z0, x1, y1, z1)) return true;
+        var pos = new BlockPos.MutableBlockPos();
+        for (int z = z0; z <= z1; z++)
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                    if (fire.test(world.getBlockState(pos.set(x,y,z)))) return false;
+        return true;
+    }
+
     @Shadow public Optional<BlockPos> mainSupportingBlockPos;
     @Shadow private boolean onGroundNoBlocks;
 
