@@ -12,6 +12,8 @@ import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.*;
 
 public final class EntityFastCheck {
     private static void slots() throws Exception {
@@ -270,6 +272,12 @@ public final class EntityFastCheck {
                         || !test.name.equals("test") || !(nextOperation(test) instanceof org.objectweb.asm.tree.MethodInsnNode end)
                         || !end.owner.equals("java/util/stream/Stream") || !end.name.equals("noneMatch"))
                     throw new AssertionError("movement stream escapes");
+                if (!test.desc.equals("()Ljava/util/function/Predicate;")
+                        || !(test.bsmArgs[1] instanceof org.objectweb.asm.Handle body)
+                        || !body.getDesc().equals("(Lnet/minecraft/world/level/block/state/BlockState;)Z")
+                        || !itemCalls(body.getOwner(), body.getName(), body.getDesc())
+                            .equals(List.of("FIRE", "is", "LAVA", "is")))
+                    throw new AssertionError("Movement fire predicate dependencies changed");
                 pairs++;
             }
         }
@@ -299,6 +307,37 @@ public final class EntityFastCheck {
             if (!original.equals(order)) throw new AssertionError("movement box "+box);
         }
         System.out.println("PASS read-only entity iteration, movement predicate and 5000 inclusive block traversals");
+    }
+
+    private static List<String> itemCalls(String owner, String name, String desc) throws Exception {
+        var node = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(owner).accept(node,0);
+        var method = node.methods.stream().filter(m -> m.name.equals(name) && m.desc.startsWith(desc))
+            .findFirst().orElseThrow();
+        var calls = new ArrayList<String>();
+        for (var insn: method.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.name);
+            if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f) calls.add(f.name);
+        }
+        return calls;
+    }
+
+    private static void itemSupport() throws Exception {
+        String holder = "net/minecraft/core/Holder$Reference";
+        String isTag = "(Lnet/minecraft/tags/TagKey;)Z";
+        if (!itemCalls(holder,"bindTags","(").equals(List.of("copyOf","tags"))
+                || !itemCalls(holder,"is",isTag).equals(List.of("tags","contains"))
+                || !itemCalls("net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase","is",isTag)
+                    .equals(List.of("getBlock","builtInRegistryHolder","is")))
+            throw new AssertionError("Block tags no longer read from a replaced immutable set");
+        if (Collections.frequency(itemCalls("net/minecraft/world/entity/Entity","getOnPos","(F)"),
+                "collisionExtendsVertically") != 1)
+            throw new AssertionError("Item support vertical extension dispatch changed");
+        var calls = itemCalls("net/neoforged/neoforge/common/extensions/IBlockExtension",
+            "collisionExtendsVertically","(");
+        if (!calls.equals(List.of("FENCES","is","WALLS","is","self")))
+            throw new AssertionError("Vertical extension depends on more than block tags/type " + calls);
+        System.out.println("PASS item support tag replacement and NeoForge vertical extension dispatch");
     }
 
     private static void dryFootprint() throws Exception {
@@ -338,13 +377,72 @@ public final class EntityFastCheck {
         System.out.println("PASS 50000 dry footprint bounds, five inherited fluid paths and both height map resets");
     }
 
+    private static void livestockGuards() throws Exception {
+        String base = "net/minecraft/world/entity/";
+        var living = new ClassNode();
+        new org.objectweb.asm.ClassReader(base+"LivingEntity").accept(living,0);
+        var tick = living.methods.stream().filter(m -> m.name.equals("baseTick")).findFirst().orElseThrow();
+        int alive = 0;
+        JumpInsnNode branch = null;
+        var calls = new ArrayList<String>();
+        for (var i : tick.instructions) {
+            if (branch != null && i == branch.label) break;
+            if (!(i instanceof MethodInsnNode c)) continue;
+            if (branch != null) calls.add(c.name);
+            if (c.owner.equals(living.name) && c.name.equals("isAlive") && ++alive == 2)
+                branch = (JumpInsnNode)nextOperation(i);
+        }
+        if (branch == null || branch.getOpcode() != Opcodes.IFEQ ||
+                !calls.equals(List.of("isInWaterRainOrBubble", "isInFluidType", "extinguishFire")))
+            throw new AssertionError("Unexpected fire guard "+calls);
+        for (String target : List.of("aiStep", "travel")) {
+            int count = 0;
+            for (var m : living.methods) if (m.name.equals(target))
+                for (var i : m.instructions)
+                    if (i instanceof MethodInsnNode c && c.owner.equals(living.name)
+                            && c.name.equals("isControlledByLocalInstance") && c.desc.equals("()Z")) count++;
+            if (count != 1) throw new AssertionError("Control target "+target);
+        }
+        var entity = new ClassNode();
+        new org.objectweb.asm.ClassReader(base+"Entity").accept(entity,0);
+        var extinguish = entity.methods.stream().filter(m -> m.name.equals("extinguishFire")).findFirst().orElseThrow();
+        var side = Arrays.stream(extinguish.instructions.toArray())
+            .filter(i -> i instanceof FieldInsnNode f && f.name.equals("isClientSide")).findFirst().orElseThrow();
+        var client = (JumpInsnNode)nextOperation(side);
+        var clear = (MethodInsnNode)nextOperation(nextOperation(client.label));
+        if (client.getOpcode() != Opcodes.IFNE || !clear.name.equals("clearFire")
+                || nextOperation(clear).getOpcode() != Opcodes.RETURN) throw new AssertionError("Client fire hook");
+        var reset = entity.methods.stream().filter(m -> m.name.equals("clearFire")).findFirst().orElseThrow();
+        var zero = nextOperation(nextOperation(reset.instructions.getFirst()));
+        if (zero.getOpcode() != Opcodes.ICONST_0 || !(nextOperation(zero) instanceof MethodInsnNode setter)
+                || !setter.name.equals("setRemainingFireTicks")) throw new AssertionError("Fire reset");
+        for (String mob : List.of("Cow","Chicken","Sheep","Pig")) {
+            String type = base+"animal/"+mob;
+            while (!type.equals(entity.name)) {
+                var node = new ClassNode();
+                new org.objectweb.asm.ClassReader(type).accept(node,0);
+                for (var m : node.methods) {
+                    if (Set.of("clearFire","setRemainingFireTicks","getRemainingFireTicks","extinguishFire",
+                            "isControlledByLocalInstance","isVehicle").contains(m.name)
+                            || m.name.equals("getControllingPassenger") && !type.equals(base+"animal/Pig") && !type.equals(base+"Mob")
+                            || m.name.equals("isEffectiveAi") && !type.equals(base+"Mob"))
+                        throw new AssertionError("Unexpected override "+type+"."+m.name);
+                }
+                type = node.superName;
+            }
+        }
+        System.out.println("PASS client extinguish branch and both livestock control guards");
+    }
+
     public static void main(String[] args) throws Exception {
+        livestockGuards();
         movementQueries();
         normalMobSteps();
         System.setProperty("java.vm.name", "Zero test");
         palette();
         frost();
         eyeFluidOrder();
+        itemSupport();
         dryFootprint();
         targets();
         slots();

@@ -128,6 +128,8 @@ abstract class KineticRenderMixin implements NativePart.Machine {
         if (consumer == null) consumer = buffers.getBuffer(layer);
         if (!spindle.homelab$instance(pose, consumer, light, axis.ordinal(),
                 AnimationTickHolder.getRenderTime(level), entity.getSpeed(), offset)) return false;
+        var section = com.nowcent.homelab.minecraftclient.performance.MachineSection.current;
+        if (section != null && plan != null) section.learn(be, this, layer, consumer);
         if (homelab$profile && (++homelab$direct == 1 || homelab$direct % 10000 == 0))
             System.err.println("[Create] direct=" + homelab$direct + " verified=" + homelab$verified);
         return true;

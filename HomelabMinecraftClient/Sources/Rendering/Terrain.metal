@@ -23,9 +23,10 @@ vertex TerrainVertex homelabTerrainVertex(uint id [[vertex_id]],
                                         device const uint *mesh [[buffer(0)]],
                                         constant TerrainState &s [[buffer(1)]],
                                         texture2d<float> lighting [[texture(0)]]) {
-    // Expand the shared quad index sequence without a second index buffer.
+    // Merged indexed draws already supply absolute arena indices. Retain
+    // local quad expansion for the bounded-cache fallback.
     constexpr uint order[6] = {0, 1, 2, 2, 3, 0};
-    uint vertexIndex = (id / 6) * 4 + order[id % 6];
+    uint vertexIndex = s.shrink.w != 0 ? id : (id / 6) * 4 + order[id % 6];
     device const uint *v = mesh + vertexIndex * uint(s.shrink.z);
     uint3 shifts = uint3(0, 10, 20);
     uint3 coarse = (uint3(v[0]) >> shifts) & 1023u;

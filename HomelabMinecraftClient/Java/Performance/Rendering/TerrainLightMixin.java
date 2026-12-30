@@ -1,5 +1,7 @@
 package com.nowcent.homelab.minecraftclient.performance.mixin;
 
+import com.nowcent.homelab.minecraftclient.performance.AtlasBatch;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import com.nowcent.homelab.minecraftclient.performance.MetalOutput;
 import com.nowcent.homelab.minecraftclient.performance.LightGridBatch;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -51,6 +53,12 @@ abstract class TerrainLightMixin {
                     require = 1, allow = 1)
     private int homelab$gridRows(int rows) {
         return homelab$filled ? 0 : rows;
+    }
+
+    @Redirect(method = "updateLightTexture", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/texture/DynamicTexture;upload()V"), require = 0)
+    private void homelab$uploadGrid(DynamicTexture texture) {
+        if (!homelab$filled || texture != lightTexture || !AtlasBatch.light(texture, lightPixels)) texture.upload();
     }
 
     @Inject(method = "<init>", at = @At(value = "INVOKE",

@@ -111,6 +111,14 @@ Standard shafts, motors and gears remember the axis and rotation offset on the i
 
 For repeated water checks on ordinary dropped items and supported livestock, the client remembers a previous single-section bounding range. It rechecks live fluid data after the game clears both height maps. Wet transitions, passengers and active sublevels keep the original path. Use `-Dhomelab.disableDryFootprints=true` to disable this shortcut.
 
+On the standard Sodium world path, a successful Create draw establishes the renderer, mesh, layer and pose for repeated motors and relays in the same visible section. Repeated draws still evaluate view distance, stress, rotation speed, position, glow and lighting. Damage overlays, modified parent transforms and unsupported passes keep ordinary dispatch. Use `-Dhomelab.disableMachineSections=true` for comparison.
+
+The client reuses validated item supports and tag queries and tests fractional contacts against live block data. Standard client livestock avoid redundant fire and rider checks. Use `-Dhomelab.disableItemMotion=true` or `-Dhomelab.disableMobWork=true` to compare. The build also specializes private synced-data lookups in two fingerprinted classes in the staged payload. Set `HOMELAB_ENTITY_READS=0` at build time to retain the original lookups.
+
+Plain SimpleBakedModel item passes share immutable faces within one open geometry batch. Pose, illumination, overlay and alpha remain per draw. Animal cutout layers reuse the results of the existing memoized factory. Use `-Dhomelab.disableDrawReuse=true` to turn both off.
+
+The terrain encoder uses a bounded cache of Metal index buffers for multiple ranges with identical uniforms. Set `HOMELAB_DISABLE_TERRAIN_INDICES=1` at launch for individual ranges. Block atlas and light map uploads can use the ANGLE pixel unpack queue when the shared image is bound. Use `-Dhomelab.disableAtlasWork=true` to compare the previous upload path.
+
 The default item path packs plain faces directly into unused batch storage. Only a complete list reserves output vertices. Tinted faces, glint writers, custom quads and nonstandard lists keep their existing rendering paths. Use `-Dhomelab.disablePlainItems=true` for comparisons.
 
 Adult cows, sheep, pigs and chickens can submit their head and body in one native batch. The client checks each bone and its ordered cube identities before drawing. Up to 16 bones can share a parent pose, with up to eight complete cubes per bone. Native code validates the ranges and composes each live local pose before the existing CPU or Metal backend consumes the jobs. Babies, modified parts with children, scaled parts and unsupported models keep the regular traversal. Use `-Dhomelab.disableAnimalRig=true` to disable this optimization.

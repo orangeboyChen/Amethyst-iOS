@@ -21,6 +21,7 @@ import net.caffeinemc.mods.sodium.api.texture.SpriteUtil;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.resources.model.SimpleBakedModel;
 
 // Render-thread buffers only. A single compute pass fills every reserved
 // range before the completed mesh is available to sorting or ANGLE upload.
@@ -125,8 +126,10 @@ public final class MetalGeometry {
     public static boolean instance(VertexConsumer consumer, int[] vertices, Integer resident, float[] state, int light,
                                    int axis, float time, float speed, float offset) {
         if (DefaultVertexFormat.NEW_ENTITY.getVertexSize() != 36 || DefaultVertexFormat.BLOCK.getVertexSize() != 32
-                || axis < 0 || axis > 2 || !Float.isFinite(time) || !Float.isFinite(speed)
-                || !Float.isFinite(offset) || !Float.isFinite(time * speed * 3f)) return false;
+                || axis < 0 || axis > 2 || !(offset >= -Float.MAX_VALUE && offset <= Float.MAX_VALUE)) return false;
+        // A finite product also excludes NaN and infinity in either input.
+        float rotation = time * speed * 3f;
+        if (!(rotation >= -Float.MAX_VALUE && rotation <= Float.MAX_VALUE)) return false;
         Sink sink = (Sink)consumer;
         MetalGeometry batch = sink.homelab$batch(DefaultVertexFormat.NEW_ENTITY);
         int stride = 36;
@@ -239,6 +242,37 @@ public final class MetalGeometry {
     }
 
     private static int plainDraws;
+
+    private java.util.IdentityHashMap<SimpleBakedModel,SimpleItemMesh> items;
+    private static int modelHits;
+
+    public static boolean simpleItem(SimpleBakedModel model, VertexConsumer writer, PoseStack.Pose pose,
+                                     int light, int overlay, boolean multiply, boolean trusted) {
+        MetalGeometry batch = get(writer, DefaultVertexFormat.NEW_ENTITY, 36);
+        if (batch == null || batch.count >= 4096 || batch.floats + 25 > 262144) return false;
+        if (batch.items == null) batch.items = new java.util.IdentityHashMap<>(4);
+        var mesh = batch.items.get(model);
+        if (mesh == null) {
+            if (batch.items.size() >= 32 || batch.items.containsKey(model)) return false;
+            // The first model may have more than the initial 512 words.
+            int space = Math.min(1048576,batch.words+34*128);
+            if (batch.data.length < space)
+                batch.data = Arrays.copyOf(batch.data,Math.max(batch.data.length*2,space));
+            mesh = SimpleItemMesh.capture(model, batch.data, batch.words);
+            batch.items.put(model,mesh);
+            if (mesh == null) return false;
+            batch.words += mesh.faces*34;
+        } else if (profile && ++modelHits % 5000 == 0) {
+            System.err.println("[GeoTrace] repeated item models=" + modelHits);
+        }
+        if (!batch.add(writer,1,mesh.faces*4,25,0,light,overlay,(multiply ? 1 : 0) | (trusted ? 2 : 0)))
+            return false;
+        batch.jobs[(batch.count-1)*8+4] = mesh.start;
+        pose.pose().get(batch.states,batch.floats-25);
+        pose.normal().get(batch.states,batch.floats-9);
+        mesh.mark();
+        return true;
+    }
 
     // Untinted faces can be staged directly into the unused batch tail.
     // No tint callbacks or writer calls until all faces are valid. A failed
@@ -497,6 +531,7 @@ public final class MetalGeometry {
 
     private void recycle() {
         if (templates != null && !templates.isEmpty()) templates.clear();
+        if (items != null && !items.isEmpty()) items.clear();
         runTemplate = null;
         count = words = floats = queued = 0;
         if (pool.size() >= 12) return;

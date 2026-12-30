@@ -14,6 +14,11 @@ public final class ClientRenderOptions {
     public static final boolean residentMeshes = !Boolean.getBoolean("homelab.disableResidentMeshes");
     public static final boolean dryFootprints = !Boolean.getBoolean("homelab.disableDryFootprints");
     public static final boolean rotationPlans = !Boolean.getBoolean("homelab.disableRotationPlans");
+    public static final boolean machineSections = !Boolean.getBoolean("homelab.disableMachineSections");
+    public static final boolean itemMotion = !Boolean.getBoolean("homelab.disableItemMotion");
+    public static final boolean mobWork = !Boolean.getBoolean("homelab.disableMobWork");
+    public static final boolean atlasWork = !Boolean.getBoolean("homelab.disableAtlasWork");
+    public static final boolean drawReuse = !Boolean.getBoolean("homelab.disableDrawReuse");
     private ClientRenderOptions() {}
     public static final boolean dryEyes = !Boolean.getBoolean("homelab.disableDryEyes");
     public static final boolean contacts = Boolean.getBoolean("homelab.enableItemContacts");

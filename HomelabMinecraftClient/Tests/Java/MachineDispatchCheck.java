@@ -95,6 +95,71 @@ final class MachineDispatchCheck {
         require(Collections.frequency(steps,"homelab$instance")==1);
         System.out.println("PASS repeated kinetic dispatch, live animation and fallback guards");
     }
+    static void verifyItemPass() throws Exception {
+        String client="net/minecraft/client/", renderer=client+"renderer/";
+        String model=client+"resources/model/";
+        var quads=method(model+"SimpleBakedModel","getQuads","(Lnet/minecraft/world/level/block/state/BlockState;"
+            +"Lnet/minecraft/core/Direction;Lnet/minecraft/util/RandomSource;)Ljava/util/List;");
+        require(calls(quads).equals(List.of("get")));
+        List<String> fields=new ArrayList<>();
+        for (var i : quads.instructions)
+            if (i instanceof FieldInsnNode field) fields.add(field.name);
+        require(fields.equals(List.of("unculledFaces","culledFaces")));
+        String pose="Lcom/mojang/blaze3d/vertex/PoseStack;", writer="Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        var lists=method(renderer+"entity/ItemRenderer","renderModelLists",
+            "(L"+model+"BakedModel;Lnet/minecraft/world/item/ItemStack;II"+pose+writer+")V");
+        require(calls(lists).equals(List.of("create","values","setSeed","getQuads","renderQuadList",
+            "setSeed","getQuads","renderQuadList")));
+        String type=renderer+"RenderType";
+        require(calls(method(type,"entityCutoutNoCull","(Lnet/minecraft/resources/ResourceLocation;Z)L"+type+";"))
+            .equals(List.of("valueOf","apply")));
+        var init=method(type,"<clinit>","()V");
+        boolean memoized=false;
+        for (var i : init.instructions)
+            if (i instanceof FieldInsnNode field && field.name.equals("ENTITY_CUTOUT_NO_CULL")
+                    && i.getOpcode()==Opcodes.PUTSTATIC && i.getPrevious() instanceof MethodInsnNode c)
+                memoized=c.name.equals("memoize") && c.owner.equals("net/minecraft/Util");
+        require(memoized);
+        String helpers="com/nowcent/homelab/minecraftclient/performance/";
+        var pack=method(helpers+"SimpleItemMesh","capture","(L"+model+"SimpleBakedModel;[II)L"+helpers+"SimpleItemMesh;");
+        require(calls(pack).containsAll(List.of("getQuads","hasColor","getVertices","getFaceNormal","getSprite")));
+        require(calls(method(helpers+"MetalGeometry","simpleItem","(L"+model+"SimpleBakedModel;"+writer
+            +"Lcom/mojang/blaze3d/vertex/PoseStack$Pose;IIZZ)Z")).containsAll(List.of("capture","add","pose","normal","mark")));
+        System.out.println("PASS static item face order, tint guard, sprite marks, live pose and memoized cutout factory");
+    }
+
+    // Pin both the nullable section array contract and the draw operations
+    // that can be bypassed after the first successful ordinary draw.
+    static void verifySections() throws Exception {
+        String sodium = "net/caffeinemc/mods/sodium/client/render/";
+        String world = sodium+"SodiumWorldRenderer";
+        String client = "net/minecraft/client/";
+        String entity = "Lnet/minecraft/world/level/block/entity/BlockEntity;";
+        String common = "Lcom/mojang/blaze3d/vertex/PoseStack;L"+client+"renderer/RenderBuffers;"
+            +"Lit/unimi/dsi/fastutil/longs/Long2ObjectMap;FL"+client+"renderer/MultiBufferSource$BufferSource;"
+            +"DDDL"+client+"renderer/blockentity/BlockEntityRenderDispatcher;";
+        String tail = "L"+client+"player/LocalPlayer;Lcom/llamalad7/mixinextras/sugar/ref/LocalBooleanRef;";
+        var loop = method(world,"renderBlockEntities","("+common+tail+")V");
+        var array = call(loop,sodium+"chunk/RenderSection","getCulledBlockEntities","()["+entity);
+        require(array.getNext().getNext().getNext().getOpcode()==Opcodes.IFNONNULL);
+        var draw = method(world,"renderBlockEntity","("+common+entity+tail+")V");
+        require(calls(draw).equals(List.of("getBlockPos","pushPose","getX","getY","getZ","translate",
+            "asLong","get","isEmpty","last","getProgress","crumblingBufferSource","get","getBuffer",
+            "last","<init>","render","getInstance","shouldBlockEntityGlow","set","popPose")));
+        var hook = method(mix+"MachineSectionMixin","homelab$section",
+            "(L"+sodium+"chunk/RenderSection;"+common+tail+")["+entity);
+        require(calls(hook).containsAll(List.of("getCulledBlockEntities","isEmpty","isOnRenderThread",
+            "properties","unit","draw","renderBlockEntity","endOriginal","shouldBlockEntityGlow","set")));
+        String section = "com/nowcent/homelab/minecraftclient/performance/MachineSection";
+        require(calls(method(section,"draw","("+entity+")Z")).containsAll(List.of("getLevel",
+            "isRemoved","getRenderer","isValid","homelab$stress","render")));
+        var live = method(section,"render","("+entity+"Lnet/minecraft/world/level/block/state/BlockState;L"
+            +section+"$Pattern;)Z");
+        require(calls(live).containsAll(List.of("shouldRender","homelab$rotationPlan","getLightColor",
+            "getLightEmission","getSpeed","instance")));
+        System.out.println("PASS Sodium section order, damage fallback, glow, visibility and live kinetic state");
+    }
+
     // The cached rotation constants must depend only on state and position.
     // Check both inherited entity offset implementations and stock block axes.
     static void verifyRotationPlans() throws Exception {
@@ -170,6 +235,8 @@ final class MachineDispatchCheck {
 
     public static void main(String[] args0) throws Exception {
         verifyRenderDispatch();
+        verifySections();
+        verifyItemPass();
         verifyRotationPlans();
         verifyIrisLayers();
         var tick = method(pipe,"tickFlowProgress","(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V");

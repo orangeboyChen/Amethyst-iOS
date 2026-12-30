@@ -1,6 +1,10 @@
 package com.nowcent.homelab.minecraftclient.performance.mixin;
 
 import net.minecraft.client.color.item.ItemColors;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.SimpleBakedModel;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
@@ -28,6 +32,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ItemRenderer.class, priority = 1100, remap = false)
 abstract class ItemBatchMixin {
     @Shadow @Final private ItemColors itemColors;
+
+    // NeoForge already selected this exact pass, transform, layer and
+    // writer. Leave custom models, glint, tints and shader packs untouched.
+    @Inject(method="renderModelLists",at=@At("HEAD"),cancellable=true,require=1)
+    private void homelab$simple(BakedModel model, ItemStack stack, int light, int overlay,
+            PoseStack poses, VertexConsumer writer, CallbackInfo ci) {
+        if (!ClientRenderOptions.drawReuse || !ClientRenderOptions.plainItems || !HudBatch.enabled
+                || model.getClass()!=SimpleBakedModel.class || writer.getClass()!=BufferBuilder.class
+                || !MetalGeometry.enabled() || ShadersModHelper.isShaderPackInUse()) return;
+        var pose=poses.last();
+        if (MetalGeometry.simpleItem((SimpleBakedModel)model,writer,pose,light,overlay,
+                BakedModelEncoder.shouldMultiplyAlpha(),((PoseAccess)(Object)pose).homelab$trustedNormals()))
+            ci.cancel();
+    }
 
     @Inject(method = "renderBakedItemQuads", at = @At("HEAD"), cancellable = true, require = 0)
     private void homelab$items(PoseStack.Pose pose, VertexBufferWriter writer,

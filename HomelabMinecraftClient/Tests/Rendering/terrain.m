@@ -1,3 +1,4 @@
+#include "../../Sources/Rendering/TerrainIndices.h"
 #include "../../Sources/Rendering/TerrainVisibility.h"
 #import <Metal/Metal.h>
 #include <stdio.h>
@@ -14,7 +15,7 @@ static void vertex(uint32_t *v, int x, int y, int z, uint32_t color) {
     v[5] = 0xdeadbeef;
 }
 
-int main(int argc, char **argv) {
+static int draw(int argc, char **argv, int indexed) {
     @autoreleasepool {
         if (argc != 2) return 2;
         id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();
@@ -66,6 +67,7 @@ int main(int argc, char **argv) {
         uniforms[40] = 4;
         uniforms[41] = 6;
         uniforms[46] = 6;
+        uniforms[47] = indexed;
         [enc setVertexBytes:uniforms length:sizeof(uniforms) atIndex:1];
         [enc setFragmentBytes:uniforms length:sizeof(uniforms) atIndex:1];
         uint32_t vertices[12][6];
@@ -79,7 +81,20 @@ int main(int argc, char **argv) {
             vertex(vertices[4*i+3], -1,high,z,color);
         }
         [enc setVertexBytes:vertices length:sizeof(vertices) atIndex:0];
-        [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:18];
+        if (indexed) {
+            // Non-contiguous bases and an empty range in the middle.
+            int32_t counts[] = {6,0,6,6}, bases[] = {4,0,0,8};
+            uint32_t ids[18];
+            terrainIndices(ids,counts,bases,4);
+            const uint32_t expected[] = {4,5,6,6,7,4,0,1,2,2,3,0,8,9,10,10,11,8};
+            if (memcmp(expected,ids,sizeof(ids))) return 19;
+            id<MTLBuffer> indices = [gpu newBufferWithBytes:ids length:sizeof(ids)
+                                                  options:MTLResourceStorageModeShared];
+            [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:18
+                             indexType:MTLIndexTypeUInt32 indexBuffer:indices indexBufferOffset:0];
+        } else {
+            [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:18];
+        }
         [enc endEncoding];
         id<MTLComputePipelineState> reduce = [gpu newComputePipelineStateWithFunction:
             [lib newFunctionWithName:@"homelabDepthTiles"] error:&error];
@@ -138,6 +153,13 @@ int main(int argc, char **argv) {
         if (!terrainHidden(z,32,32,uniforms,0,0,6,2) ||
             terrainHidden(z,32,32,uniforms,0,0,-1,2) ||
             terrainHidden(z,32,32,uniforms,0,0,-6,2)) return 18;
-        puts("PASS Metal terrain format, winding, orientation, depth tiles, occlusion bounds and color");
+        printf("PASS Metal terrain %s format, winding, orientation, depth tiles, occlusion bounds and color\n",
+               indexed ? "indexed" : "expanded");
+        return 0;
     }
+}
+
+int main(int argc, char **argv) {
+    int result = draw(argc,argv,0);
+    return result ? result : draw(argc,argv,1);
 }

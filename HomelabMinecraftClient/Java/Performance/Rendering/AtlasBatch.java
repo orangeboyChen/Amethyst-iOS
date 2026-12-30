@@ -8,6 +8,7 @@ import dev.engine_room.flywheel.lib.util.ShadersModHelper;
 import java.lang.invoke.*;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.lwjgl.system.MemoryUtil;
 import static org.lwjgl.opengl.GL11.*;
 
@@ -60,9 +61,29 @@ public final class AtlasBatch {
         return true;
     }
 
+    // Negative names request an in-queue pixel transfer. The JNI bridge
+    // copies into GL-owned storage before returning.
+    private static final int[] LIGHT = {0, 0, 16, 16};
+    public static boolean light(DynamicTexture texture, NativeImage image) {
+        if (!ClientRenderOptions.atlasWork || SEND == null || !RenderSystem.isOnRenderThread()
+                || atlas != 0 || texture.getClass() != DynamicTexture.class || texture.getPixels() != image
+                || image == null || image.getClass() != NativeImage.class || image.getWidth() != 16
+                || image.getHeight() != 16 || image.format() != NativeImage.Format.RGBA
+                || ShadersModHelper.isShaderPackInUse()) return false;
+        long src = ((LightImageAccess)(Object)image).homelab$lightAddress();
+        if (src == 0) return false;
+        texture.bind();
+        try {
+            return (boolean)SEND.invokeExact(-texture.getId(), MemoryUtil.memByteBuffer(src, 1024), LIGHT, 1);
+        } catch (Throwable e) {
+            throw new IllegalStateException("Light map upload failed", e);
+        }
+    }
+
     private static void flush() {
         if (count == 0) return;
         try {
+            if (ClientRenderOptions.atlasWork && (boolean)SEND.invokeExact(-atlas, pixels, regions, count)) return;
             if ((boolean)SEND.invokeExact(atlas, pixels, regions, count)) return;
             // A missing shared image or fence keeps the original GL route.
             GlStateManager._texParameter(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);

@@ -157,6 +157,9 @@ joml=("$out"/libraries/org/joml/joml/*/*.jar)
 if [[ ${HOMELAB_MATRIX_COPIES:-1} == 1 ]]; then
     "$java/bin/java" -cp "$hostcp" Scripts/Java/MatrixCopies.java "${joml[0]}"
 fi
+if [[ ${HOMELAB_ENTITY_READS:-1} == 1 ]]; then
+    "$java/bin/java" -cp "$hostcp" Scripts/Java/EntityReads.java "$out"/libraries/net/minecraft/client/*/*-srg.jar "$out"/libraries/net/neoforged/neoforge/*/*-client.jar
+fi
 # Index only the packaged classpath, after all other private JAR edits.
 if [[ ${HOMELAB_INDEX_PACKAGES:-1} == 1 ]]; then
     pkgclasses="$(dirname "$out")/pkgclasses"

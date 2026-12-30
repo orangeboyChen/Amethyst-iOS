@@ -44,6 +44,8 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
     return image;
 }
 
+#include "TerrainIndices.h"
+
 @interface TerrainPass : NSObject {
     id<MTLRenderPipelineState> pipeline;
     id<MTLDepthStencilState> depthTest;
@@ -55,6 +57,8 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
     TerrainState captured;
     unsigned checked, culled, pending, mismatched;
     NSMutableDictionary<NSNumber *, id<MTLBuffer>> *buffers;
+    NSCache<NSData *, id<MTLBuffer>> *indexCache;
+    uint64_t indexHits, indexBatches, indexDraws;
     NSUInteger storage;
     id<MTLCommandBuffer> commands;
     id<MTLRenderCommandEncoder> encoder;
@@ -102,6 +106,11 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, name, 0);
     if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return nil;
     buffers = [NSMutableDictionary dictionary];
+    if (!getenv("HOMELAB_DISABLE_TERRAIN_INDICES")) {
+        indexCache = [NSCache new];
+        indexCache.totalCostLimit = 8 << 20;
+        indexCache.countLimit = 32;
+    }
     display = eglGetCurrentDisplay();
     createSync = (void *)eglGetProcAddress("eglCreateSync");
     if (createSync) {
@@ -177,7 +186,7 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
 // Keep all sprite copies on the same ordered timeline as terrain. Validate
 // the whole list before making a submission so GL can replay a rejected batch.
 - (BOOL)uploadAtlas:(id<MTLTexture>)texture queue:(id<MTLCommandQueue>)queue
-              bytes:(const void *)bytes size:(size_t)capacity rects:(const int *)r count:(int)n {
+              bytes:(const void *)bytes size:(size_t)capacity rects:(const int *)r count:(int)n stream:(BOOL)stream {
     if (encoder || done || !texture || !queue || !bytes || !r || n <= 0 || n > 256) return NO;
     size_t length = 0;
     for (int i=0; i<4*n; i+=4) {
@@ -186,6 +195,39 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
             (NSUInteger)x+w > texture.width || (NSUInteger)y+h > texture.height) return NO;
         length += 4*w*h;
         if (length > capacity) return NO;
+    }
+    if (stream) {
+        // The terrain pass already waits for ANGLE. Submit through its unpack
+        // queue instead of flushing GL and crossing queues twice per atlas.
+        GLint previous = 0;
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &previous);
+        if (previous) return NO;
+        GLuint staging = 0;
+        glGenBuffers(1, &staging);
+        if (!staging) return NO;
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, staging);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, length, bytes, GL_STREAM_DRAW);
+        GLint size = 0;
+        glGetBufferParameteriv(GL_PIXEL_UNPACK_BUFFER, GL_BUFFER_SIZE, &size);
+        if (size == length) {
+            GLenum stores[] = { GL_UNPACK_ROW_LENGTH, GL_UNPACK_SKIP_PIXELS, GL_UNPACK_SKIP_ROWS, GL_UNPACK_ALIGNMENT };
+            GLint old[4];
+            for (int j=0; j<4; ++j) {
+                if (texture != sharedLight) glGetIntegerv(stores[j], &old[j]);
+                glPixelStorei(stores[j], j == 3 ? 4 : 0);
+            }
+            uintptr_t offset = 0;
+            for (int i=0; i<4*n; i+=4) {
+                glTexSubImage2D(GL_TEXTURE_2D, 0, r[i], r[i+1], r[i+2], r[i+3],
+                                GL_RGBA, GL_UNSIGNED_BYTE, (const void *)offset);
+                offset += 4*r[i+2]*r[i+3];
+            }
+            if (texture != sharedLight)
+                for (int j=0; j<4; ++j) glPixelStorei(stores[j], old[j]);
+        }
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glDeleteBuffers(1, &staging);
+        return size == length;
     }
     id<MTLBuffer> input = [queue.device newBufferWithBytes:bytes length:length
                                                    options:MTLResourceStorageModeShared];
@@ -305,6 +347,31 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
     phase = next < 0 ? 0 : next;
 }
 
+// The index pattern depends only on counts and bases. Always validate the
+// current vertex buffer first. Cached index buffers are immutable, so arena
+// replacement and eviction cannot invalidate commands already in flight.
+- (id<MTLBuffer>)indices:(const GLsizei *)counts bases:(const GLint *)bases
+                  draws:(GLsizei)draws total:(NSUInteger)total {
+    if (!indexCache || !total || total > 262144 || draws > 4096) return nil;
+    NSMutableData *key = [NSMutableData dataWithCapacity:draws * (sizeof(*counts) + sizeof(*bases))];
+    [key appendBytes:counts length:draws * sizeof(*counts)];
+    [key appendBytes:bases length:draws * sizeof(*bases)];
+    id<MTLBuffer> result = [indexCache objectForKey:key];
+    if (result) {
+        ++indexHits;
+    } else {
+        result = [pipeline.device newBufferWithLength:total * sizeof(uint32_t) options:MTLResourceStorageModeShared];
+        if (!result) return nil;
+        terrainIndices(result.contents, counts, bases, draws);
+        [indexCache setObject:result forKey:key cost:result.length + key.length];
+    }
+    ++indexBatches;
+    indexDraws += draws;
+    if ((indexBatches == 1 || indexBatches % 4800 == 0) && getenv("HOMELAB_PROFILE"))
+        fprintf(stderr, "[TerrainIndices] ranges=%llu batches=%llu hits=%llu\n", indexDraws, indexBatches, indexHits);
+    return result;
+}
+
 - (BOOL)draw:(const GLsizei *)counts offsets:(const GLvoid *const *)offsets
        draws:(GLsizei)draws bases:(const GLint *)bases {
     if (phase <= 0 || presenter.context != eglGetCurrentContext()) return NO;
@@ -351,17 +418,27 @@ static id<MTLTexture> shareEmptyStorage(GLuint name) {
     s.shrink[2] = stride / 4;
     id<MTLBuffer> mesh = [self mesh:vb];
     if (!mesh) return NO;
+    NSUInteger total = 0;
     for (int i = 0; i < draws; i++) {
         if (offsets[i] || bases[i] < 0 || counts[i] < 0 || counts[i] % 6 ||
             (uint64_t)bases[i] + (uint64_t)counts[i] / 6 * 4 > mesh.length / stride) return NO;
+        total += counts[i];
     }
     if (!encoder && ![self begin]) return NO;
+    id<MTLBuffer> indices = [self indices:counts bases:bases draws:draws total:total];
+    s.shrink[3] = indices ? 1.f : 0.f;
     [encoder setVertexBytes:&s length:sizeof(s) atIndex:1];
     [encoder setFragmentBytes:&s length:sizeof(s) atIndex:1];
-    for (int i = 0; i < draws; i++) {
-        if (!counts[i]) continue;
-        [encoder setVertexBuffer:mesh offset:(NSUInteger)bases[i] * stride atIndex:0];
-        [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:counts[i]];
+    if (indices) {
+        [encoder setVertexBuffer:mesh offset:0 atIndex:0];
+        [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:total indexType:MTLIndexTypeUInt32
+                          indexBuffer:indices indexBufferOffset:0];
+    } else {
+        for (int i = 0; i < draws; i++) {
+            if (!counts[i]) continue;
+            [encoder setVertexBuffer:mesh offset:(NSUInteger)bases[i] * stride atIndex:0];
+            [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:counts[i]];
+        }
     }
     batches++;
     return YES;
@@ -427,16 +504,30 @@ bool homelabTerrainHiddenBounds(const float *matrices, float x, float y, float z
 }
 
 bool homelabMetalAtlas(int name, const void *bytes, size_t capacity, const int *rects, int count) {
-    if (!terrainPass || !sharedAtlas || name != atlasID || !name ||
+    if (!terrainPass || !name || name == INT_MIN || !presenter ||
         presenter.context != eglGetCurrentContext()) return false;
+    BOOL stream = name < 0;
+    if (stream) name = -name;
+    BOOL light = stream && (GLuint)name == lightID;
+    if (light) {
+        if (!sharedLight || sharedLight.width != 16 || sharedLight.height != 16 || count != 1 ||
+            !rects || rects[0] || rects[1] || rects[2] != 16 || rects[3] != 16) return false;
+    } else if (!sharedAtlas || (GLuint)name != atlasID) return false;
     @autoreleasepool {
         GLint bound=0;
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
-        if (bound != name || ![terrainPass uploadAtlas:sharedAtlas queue:presenter.queue
-                        bytes:bytes size:capacity rects:rects count:count]) return false;
+        if (bound != name || ![terrainPass uploadAtlas:(light ? sharedLight : sharedAtlas) queue:presenter.queue
+                        bytes:bytes size:capacity rects:rects count:count stream:stream]) return false;
         // NativeImage.upload(false, false) selects nearest filtering.
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        if (stream) {
+            static unsigned sends, updates, lights;
+            if (light) ++lights; else updates += count;
+            if ((++sends < 3 || sends % 500 == 0) && getenv("HOMELAB_PROFILE"))
+                fprintf(stderr,"[AtlasStream] sprites=%u lights=%u\n", updates, lights);
+            return true;
+        }
         static unsigned batches, sprites;
         sprites += count;
         if ((++batches == 1 || batches % 500 == 0) && getenv("HOMELAB_PROFILE"))

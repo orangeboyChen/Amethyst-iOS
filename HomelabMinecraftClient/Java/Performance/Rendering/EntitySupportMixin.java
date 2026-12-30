@@ -2,6 +2,7 @@ package com.nowcent.homelab.minecraftclient.performance.mixin;
 
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.CollisionSection;
+import com.nowcent.homelab.minecraftclient.performance.ItemSurface;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -24,6 +25,10 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Block;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlock;
+import com.simibubi.create.content.kinetics.simpleRelays.CogWheelBlock;
+import com.simibubi.create.content.kinetics.simpleRelays.ShaftBlock;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
@@ -41,6 +46,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = Entity.class, remap = false)
 abstract class EntitySupportMixin {
+    @Unique private ItemSurface homelab$itemSurface;
+    @Unique private static int homelab$surfaceHits, homelab$surfaceChecks;
+
+    // Sable still runs its getOnPos injections. Only the stock, pure
+    // vertical-extension tag query can reuse a result on a repeated move.
+    @Redirect(method = "getOnPos(F)Lnet/minecraft/core/BlockPos;", require = 1, allow = 1,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;collisionExtendsVertically(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)Z"))
+    private boolean homelab$vertical(BlockState state, BlockGetter world, BlockPos pos, Entity entity) {
+        ItemSurface surface = homelab$itemSurface;
+        if (ClientRenderOptions.itemMotion && surface != null && state == surface.support
+                && surface.holder != null) {
+            var tags = surface.holder.homelab$tagSnapshot();
+            if (tags == null || tags != surface.tags) {
+                surface.vertical = state.collisionExtendsVertically(world,pos,entity);
+                surface.tags = tags;
+                return surface.vertical;
+            }
+            if (homelab$traceDry && (++homelab$surfaceHits & 127) == 1) {
+                if (state.collisionExtendsVertically(world,pos,entity) != surface.vertical)
+                    throw new AssertionError("Dropped item support tags changed");
+                if (++homelab$surfaceChecks % 100 == 0)
+                    System.err.println("[Collision] item surfaces=" + homelab$surfaceHits + " checked=" + homelab$surfaceChecks);
+            }
+            return surface.vertical;
+        }
+        return state.collisionExtendsVertically(world,pos,entity);
+    }
+
     @Unique private static int homelab$directMoves, homelab$checkedMoves;
 
     // move() immediately calls noneMatch on this stream. Share the exact
@@ -70,7 +103,8 @@ abstract class EntitySupportMixin {
         if (cells != null) return cells.noneMatch(fire);
         Level world = ((Entity)(Object)this).level();
         AABB box = bounds.get();
-        boolean clear = homelab$noneMatch(world, box, fire);
+        boolean cacheTags = ClientRenderOptions.itemMotion && ((Entity)(Object)this).getClass() == ItemEntity.class;
+        boolean clear = homelab$noneMatch(world, box, fire, cacheTags);
         if (homelab$traceDry) {
             if ((homelab$directMoves & 63) == 0) {
                 if (clear != world.getBlockStatesIfLoaded(box).noneMatch(fire))
@@ -86,16 +120,20 @@ abstract class EntitySupportMixin {
     // LevelReader checks the whole range first. BlockPos.betweenClosedStream
     // visits X first and includes the maximum cell on every axis.
     @Unique
-    private static boolean homelab$noneMatch(Level world, AABB box, Predicate<BlockState> fire) {
+    private static boolean homelab$noneMatch(Level world, AABB box, Predicate<BlockState> fire, boolean cacheTags) {
         int x0 = Mth.floor(box.minX), x1 = Mth.floor(box.maxX);
         int y0 = Mth.floor(box.minY), y1 = Mth.floor(box.maxY);
         int z0 = Mth.floor(box.minZ), z1 = Mth.floor(box.maxZ);
         if (!world.hasChunksAt(x0, y0, z0, x1, y1, z1)) return true;
+        if (cacheTags && x0 == x1 && y0 == y1 && z0 == z1)
+            return !ItemSurface.FireCheck.test(world.getBlockState(new BlockPos(x0,y0,z0)), fire);
         var pos = new BlockPos.MutableBlockPos();
         for (int z = z0; z <= z1; z++)
             for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++)
-                    if (fire.test(world.getBlockState(pos.set(x,y,z)))) return false;
+                for (int x = x0; x <= x1; x++) {
+                    var state = world.getBlockState(pos.set(x,y,z));
+                    if (cacheTags ? ItemSurface.FireCheck.test(state,fire) : fire.test(state)) return false;
+                }
         return true;
     }
 
@@ -112,7 +150,8 @@ abstract class EntitySupportMixin {
         && !Boolean.getBoolean("homelab.disableItemFloor");
     @Unique private static int homelab$floorHits, homelab$verified;
     @Unique private int homelab$floorBackoff;
-    @Unique private static int homelab$contacts;
+    @Unique private static int homelab$contacts, homelab$edges;
+    @Unique private AABB homelab$edgeBounds;
 
     // Intercept only the block-shape calculation. Entity collisions have
     // already been collected. Keep Entity.move, gravity, fluid and mod ticks,
@@ -127,15 +166,32 @@ abstract class EntitySupportMixin {
                 || box.maxY-box.minY != .25
                 || box.maxX-box.minX != .25 || box.maxZ-box.minZ != .25)
             return Entity.collideBoundingBox(entity,delta,box,world,shapes);
-        boolean contact = ClientRenderOptions.contacts && CollisionSection.CONTACT != null && delta.y < -1e-7;
+        // A partial, static motor or gear keeps a nonintegral support
+        // height. Re-read the actual contact region, never cache a hit.
+        boolean precise = CollisionSection.CONTACT != null && delta.y < -1e-7;
+        boolean contact = precise && (ClientRenderOptions.contacts || (ClientRenderOptions.itemMotion
+                && (box.minY != (int)box.minY || box == homelab$edgeBounds)));
         if (!contact && box.minY != (int)box.minY)
             return Entity.collideBoundingBox(entity,delta,box,world,shapes);
         // Only back off on a miss. Never reuse a positive result, since
         // a player can remove the supporting block between any two ticks.
         if (homelab$floorBackoff > 0) {
             homelab$floorBackoff--;
-        } else if (homelab$supported(entity,delta,box,world,contact)) {
+            return Entity.collideBoundingBox(entity,delta,box,world,shapes);
+        }
+        boolean supported = homelab$supported(entity,delta,box,world,contact);
+        // The cheap integer-height scan requires full cubes under every
+        // column. A single flush cube is enough at a ledge, or beside a
+        // non-intersecting shaft. Remember which solver to use, never its
+        // result. The precise solver reads all touched sections every time.
+        if (!supported && !contact && precise && ClientRenderOptions.itemMotion) {
+            supported = homelab$supported(entity,delta,box,world,true);
+            if (supported) homelab$edgeBounds = box;
+        }
+        if (supported) {
             if (homelab$traceDry) {
+                if (box == homelab$edgeBounds && ++homelab$edges % 500 == 1)
+                    System.err.println("[Collision] item ledge contacts=" + homelab$edges);
                 if (contact && box.minY != (int)box.minY && ++homelab$contacts % 500 == 0)
                     System.err.println("[Collision] fractional contacts=" + homelab$contacts);
                 if ((++homelab$floorHits & 63) == 1) {
@@ -358,6 +414,18 @@ abstract class EntitySupportMixin {
             return;
         }
         if (state.getBlock().hasDynamicShape()) return;
+        // The support candidate and live block state were obtained above.
+        // Reuse a successful thin-slice intersection only when the bounds,
+        // candidate and static shape all still agree. Removal, a new shape,
+        // movement, or a competing upper block invalidates the shortcut.
+        boolean item = ClientRenderOptions.itemMotion && entity.getClass() == ItemEntity.class
+            && level.getClass() == ClientLevel.class && state.getClass() == BlockState.class;
+        if (item && homelab$itemSurface != null && homelab$itemSurface.matches(state, support, box)) {
+            mainSupportingBlockPos = homelab$itemSurface.position;
+            onGroundNoBlocks = false;
+            ci.cancel();
+            return;
+        }
         VoxelShape shape = state.getCollisionShape(level, support, CollisionContext.of(entity));
         if (shape != Shapes.block()) {
             if (shape.isEmpty()) return;
@@ -368,6 +436,13 @@ abstract class EntitySupportMixin {
                     Shapes.create(feet), BooleanOp.AND)) return;
         }
         mainSupportingBlockPos = Optional.of(support);
+        if (item) {
+            Class<?> block = state.getBlock().getClass();
+            if (block == Block.class || block == CreativeMotorBlock.class || block == ShaftBlock.class
+                    || block == CogWheelBlock.class) {
+                homelab$itemSurface = new ItemSurface(state, mainSupportingBlockPos, box);
+            }
+        }
         onGroundNoBlocks = false;
         ci.cancel();
     }

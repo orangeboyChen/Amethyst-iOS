@@ -105,6 +105,8 @@ abstract class CreatePreparedMeshMixin implements com.nowcent.homelab.minecraftc
             homelab$resident = MetalGeometry.retainTemplate(data);
             homelab$uploaded = data;
         }
+        var section = com.nowcent.homelab.minecraftclient.performance.MachineSection.current;
+        if (section != null) section.capture(data, homelab$resident, parameters, time);
         return MetalGeometry.instance(consumer, data, retain ? homelab$resident : null,
             parameters, light, axis, time, speed, offset);
     }

@@ -91,6 +91,53 @@ abstract class MobInterpolation extends Entity implements RemoteMob {
         ci.cancel();
     }
 
+    @Unique private byte homelab$livestock;
+    @Unique private static int homelab$fireSkips, homelab$controlSkips, homelab$controlChecks;
+
+    @Unique
+    private boolean homelab$clientLivestock() {
+        if (!ClientRenderOptions.mobWork || !HudBatch.enabled) return false;
+        if (homelab$livestock == 0) {
+            Class<?> type = getClass();
+            homelab$livestock = (byte)((type == Cow.class || type == Sheep.class ||
+                type == Chicken.class || type == Pig.class) ? 1 : -1);
+        }
+        return homelab$livestock > 0 && level().getClass() == ClientLevel.class;
+    }
+
+    // Only the second alive branch decides whether to extinguish. On the
+    // client extinguishFire only writes zero to remainingFireTicks. Avoid
+    // the rain, bubble and fluid probes when this would be a no-op. Keep
+    // the original branch for fluid predicates and any intervening fire.
+    @Redirect(method = "baseTick()V", require = 1, allow = 1, at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/world/entity/LivingEntity;isAlive()Z"))
+    private boolean homelab$needsExtinguishCheck(LivingEntity self) {
+        if (!homelab$clientLivestock() || self.getRemainingFireTicks() != 0 || self.isInFluidType())
+            return self.isAlive();
+        if (homelab$profile && ++homelab$fireSkips % 5000 == 0)
+            System.err.println("[Collision] redundant fire=" + homelab$fireSkips);
+        return false;
+    }
+
+    // Without a passenger the control test resolves to isEffectiveAi,
+    // always false for these client-only mobs. Keep the original travel,
+    // interpolation and animation paths. Check the live passenger list.
+    @Redirect(method = {"aiStep()V", "travel(Lnet/minecraft/world/phys/Vec3;)V"},
+        require = 2, allow = 2, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;isControlledByLocalInstance()Z"))
+    private boolean homelab$remoteControl(LivingEntity self) {
+        if (!homelab$clientLivestock() || self.isVehicle()) return self.isControlledByLocalInstance();
+        if (homelab$profile) {
+            if ((homelab$controlSkips & 127) == 0) {
+                if (self.isControlledByLocalInstance()) throw new AssertionError("Livestock control mismatch");
+                homelab$controlChecks++;
+            }
+            if (++homelab$controlSkips % 10000 == 0)
+                System.err.println("[Collision] remote control=" + homelab$controlSkips + " checked=" + homelab$controlChecks);
+        }
+        return false;
+    }
+
     @Unique private static int homelab$steps, homelab$checked;
 
     // Accelerate the actual AI step, without skipping a tick. LivingEntity
