@@ -4,6 +4,7 @@ import net.minecraft.client.color.item.ItemColors;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import com.nowcent.homelab.minecraftclient.performance.MetalGeometry;
 import java.util.List;
 import dev.engine_room.flywheel.lib.util.ShadersModHelper;
@@ -33,7 +34,13 @@ abstract class ItemBatchMixin {
                                List<BakedQuad> quads, ItemStack stack, int light, int overlay,
                                CallbackInfo ci) {
         if (HudBatch.enabled && MetalGeometry.enabled()
-                && !ShadersModHelper.isShaderPackInUse() && homelab$packedQuads(quads)) {
+                && !ShadersModHelper.isShaderPackInUse()) {
+            if (ClientRenderOptions.plainItems && MetalGeometry.plainItems(writer, pose, quads, light, overlay,
+                    BakedModelEncoder.shouldMultiplyAlpha(), ((PoseAccess)(Object)pose).homelab$trustedNormals())) {
+                ci.cancel();
+                return;
+            }
+            if (!homelab$packedQuads(quads)) return;
             if (MetalGeometry.items(writer, pose, quads, itemColors, stack, light, overlay, BakedModelEncoder.shouldMultiplyAlpha(),
                                     ((PoseAccess)(Object)pose).homelab$trustedNormals())) {
                 // Sodium uses these marks to keep visible animated textures ticking.

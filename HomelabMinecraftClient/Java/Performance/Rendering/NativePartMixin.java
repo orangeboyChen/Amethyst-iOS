@@ -32,6 +32,38 @@ abstract class NativePartMixin implements NativePart.Leaf {
         return cube.getClass() == ModelPart.Cube.class ? ((NativePart)(Object)cube).homelab$partVertices() : null;
     }
 
+    @Unique private ModelPart.Cube[] homelab$pieces;
+    @Unique private int[] homelab$joined;
+
+    // Multiple cubes on one bone share one transform. Check ordered cube
+    // identities every draw, even if a mod mutates the existing list in place.
+    @Override
+    public int[] homelab$boneMesh() {
+        int count = cubes.size();
+        if (count == 1) return homelab$bodyCube();
+        if (count < 2 || count > 8 || !visible || skipDraw || !children.isEmpty()
+                || xScale != 1 || yScale != 1 || zScale != 1
+                || !(Math.abs(xRot) <= 6.284f && Math.abs(yRot) <= 6.284f && Math.abs(zRot) <= 6.284f))
+            return null;
+        if (homelab$pieces != null && homelab$pieces.length == count) {
+            int i = 0;
+            while (i < count && cubes.get(i) == homelab$pieces[i]) i++;
+            if (i == count) return homelab$joined;
+        }
+        var pieces = new ModelPart.Cube[count];
+        int[] joined = new int[count*216];
+        for (int i = 0; i < count; i++) {
+            var cube = cubes.get(i);
+            if (cube.getClass() != ModelPart.Cube.class) return null;
+            var data = ((NativePart)(Object)cube).homelab$partVertices();
+            if (data == null || data.length != 216) return null;
+            pieces[i] = cube;
+            System.arraycopy(data, 0, joined, 216*i, 216);
+        }
+        homelab$pieces = pieces;
+        return homelab$joined = joined;
+    }
+
     // Only leaf parts can avoid pushing a child pose onto the Java stack.
     // The native draw owns the parent snapshot and six local transform values.
     @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V",

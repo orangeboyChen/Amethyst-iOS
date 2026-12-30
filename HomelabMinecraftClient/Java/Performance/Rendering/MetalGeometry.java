@@ -17,6 +17,7 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import net.caffeinemc.mods.sodium.api.util.ColorARGB;
+import net.caffeinemc.mods.sodium.api.texture.SpriteUtil;
 import net.caffeinemc.mods.sodium.api.vertex.buffer.VertexBufferWriter;
 import net.minecraft.client.color.item.ItemColors;
 import net.minecraft.world.item.ItemStack;
@@ -167,6 +168,47 @@ public final class MetalGeometry {
         return true;
     }
 
+    private static int plainDraws;
+
+    // Untinted faces can be staged directly into the unused batch tail.
+    // No tint callbacks or writer calls until all faces are valid. A failed
+    // probe leaves words/count unchanged so the original path owns the draw.
+    public static boolean plainItems(VertexBufferWriter writer, PoseStack.Pose pose, List<BakedQuad> quads,
+                                     int light, int overlay, boolean multiply, boolean trusted) {
+        int n = quads.size();
+        if (n < 1 || n > 512 || ((Object)writer).getClass() != BufferBuilder.class
+                || quads.getClass() != java.util.ArrayList.class)
+            return false;
+        VertexConsumer consumer = (VertexConsumer)writer;
+        MetalGeometry batch = get(consumer, DefaultVertexFormat.NEW_ENTITY, 36);
+        if (batch == null) return false;
+        int end = batch.words + n*34;
+        if (end > 1048576) return false;
+        if (end > batch.data.length) batch.data = Arrays.copyOf(batch.data, Math.max(end, batch.data.length*2));
+        int[] data = batch.data;
+        int offset = batch.words;
+        for (int i = 0; i < n; i++, offset += 34) {
+            BakedQuad quad = quads.get(i);
+            if (quad.getClass() != BakedQuad.class || !(quad instanceof BakedQuadView view) || view.hasColor())
+                return false;
+            int[] vertices = quad.getVertices();
+            if (vertices.length != 32) return false;
+            System.arraycopy(vertices, 0, data, offset, 32);
+            data[offset+32] = view.getFaceNormal();
+            data[offset+33] = -1;
+        }
+        if (!batch.add(consumer, 1, n*4, 25, n*34, light, overlay,
+                       (multiply ? 1 : 0) | (trusted ? 2 : 0))) return false;
+        pose.pose().get(batch.states, batch.floats-25);
+        pose.normal().get(batch.states, batch.floats-9);
+        for (int i = 0; i < n; i++) {
+            TextureAtlasSprite sprite = quads.get(i).getSprite();
+            if (sprite != null) SpriteUtil.INSTANCE.markSpriteActive(sprite);
+        }
+        if (profile && ++plainDraws % 5000 == 0) System.err.println("[GeoTrace] plain items=" + plainDraws);
+        return true;
+    }
+
     public static boolean items(VertexBufferWriter writer, PoseStack.Pose pose, List<BakedQuad> quads,
                                 ItemColors colors, ItemStack stack, int light, int overlay,
                                 boolean multiply, boolean trusted) {
@@ -237,26 +279,43 @@ public final class MetalGeometry {
     public static boolean body(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
                                int[][] meshes, int first, int end, int light, int overlay, int color,
                                boolean trusted) {
+        return packBody(consumer, pose, pieces, null, meshes, first, end, (end-first)*216,
+            light, overlay, color, trusted);
+    }
+
+    public static boolean rig(VertexConsumer consumer, PoseStack.Pose pose, ModelPart[] rig,
+                              int[][] meshes, int n, int words, int light, int overlay, int color, boolean trusted) {
+        return packBody(consumer, pose, null, rig, meshes, 0, n, words, light, overlay, color, trusted);
+    }
+
+    private static boolean packBody(VertexConsumer consumer, PoseStack.Pose pose, List<ModelPart> pieces,
+                                    ModelPart[] rig, int[][] meshes, int first, int end, int words,
+                                    int light, int overlay, int color, boolean trusted) {
         int n = end - first;
         MetalGeometry batch = get(consumer, DefaultVertexFormat.NEW_ENTITY, 36);
         if (batch == null || n < 2 || n > 16 || batch.count > 4096-n
-                || batch.floats > 262144-n*36 || batch.words > 1048576-n*216) return false;
+                || batch.floats > 262144-n*36 || batch.words > 1048576-words) return false;
         if (batch.jobs.length < (batch.count+n)*8)
             batch.jobs = Arrays.copyOf(batch.jobs, Math.max(batch.jobs.length*2, (batch.count+n)*8));
         if (batch.states.length < batch.floats + n*36)
             batch.states = Arrays.copyOf(batch.states, Math.max(batch.states.length*2, batch.floats+n*36));
         int base = batch.floats, offset = batch.words;
-        if (!batch.add(consumer,3,24*n,36*n,216*n,light,overlay,color)) return false;
+        if (!batch.add(consumer,3,words/9,36*n,words,light,overlay,color)) return false;
         batch.count += n-1;
         float[] s = batch.states;
         pose.pose().get(s,base);
         pose.normal().get(s,base+16);
         s[base+25] = s[base+26] = 0;
         s[base+27] = s[base+28] = 1;
-        s[base+29] = trusted ? 5 : 4;
-        for (int i=first; i<end; i++, base+=36, offset+=216) {
-            ModelPart part = pieces.get(i);
-            System.arraycopy(meshes[i],0,batch.data,offset,216);
+        boolean compound = words != n*216;
+        s[base+29] = (trusted ? 5 : 4) + (compound ? 2 : 0);
+        if (compound) s[base+26] = n;
+        for (int i=first; i<end; i++, base+=36) {
+            ModelPart part = rig == null ? pieces.get(i) : rig[i];
+            int length = meshes[i].length;
+            if (compound) s[base+25] = length / 216;
+            System.arraycopy(meshes[i],0,batch.data,offset,length);
+            offset += length;
             s[base+30] = part.x*.0625f;
             s[base+31] = part.y*.0625f;
             s[base+32] = part.z*.0625f;

@@ -171,24 +171,39 @@ static jboolean JNICALL geometryBatch(JNIEnv *env, jclass cls, jintArray command
         stateEnd = s + (kind == 0 ? 37 : kind == 1 ? 25 : kind == 2 ? 26 : kind == 4 ? 16 : 30);
         if (job[1] > bytes - n*stride || stateEnd > floats
                 || v > words - (kind == 2 ? 0 : kind == 1 ? n/4*34 : kind == 4 ? n*5 : n*9)) return JNI_FALSE;
-        // An animal group contains equal-sized six-face cubes. Clone the
-        // parent before composing any local pose. The reserved descriptor
-        // slots may contain stale pool bytes, so overwrite all eight words.
-        if (kind == 3 && (states[s+29] == 4.f || states[s+29] == 5.f)) {
-            int group = n/24;
-            if (n%24 || group < 2 || group > 16 || group > count-i || s > floats-group*36)
-                return JNI_FALSE;
-            job[2] = 24;
-            states[s+29] -= 2;
+        // One parent pose, up to 16 ordered bones. Modes 6/7 encode the
+        // number of bones and cubes in the otherwise unused UV offsets.
+        // Validate all spans before expanding or touching the output buffer.
+        if (kind == 3 && (states[s+29] == 4.f || states[s+29] == 5.f ||
+                          states[s+29] == 6.f || states[s+29] == 7.f)) {
+            int compound = states[s+29] >= 6.f;
+            float size = compound ? states[s+26] : n/24;
+            if (n%24 || !(size >= 2 && size <= 16) || (int)size != size) return JNI_FALSE;
+            int group = (int)size;
+            if (group > count-i || s > floats-group*36) return JNI_FALSE;
+            int spans[16], totalVertices = 0;
+            for (int k=0; k<group; ++k) {
+                float cubes = compound ? states[s+36*k+25] : 1.f;
+                if (!(cubes >= 1 && cubes <= 8) || (int)cubes != cubes) return JNI_FALSE;
+                spans[k] = 24*(int)cubes;
+                totalVertices += spans[k];
+            }
+            if (totalVertices != n) return JNI_FALSE;
+            if (compound) states[s+25] = states[s+26] = 0.f;
+            states[s+29] -= compound ? 4.f : 2.f;
+            job[2] = spans[0];
+            int offset = spans[0];
             for (int k=1; k<group; ++k) {
                 jint *child = job + k*8;
                 memcpy(child, job, 8*sizeof(*job));
-                child[1] += k*24*36;
+                child[1] += offset*36;
+                child[2] = spans[k];
                 child[3] += k*36;
-                child[4] += k*216;
+                child[4] += offset*9;
+                offset += spans[k];
                 memcpy(states+child[3], states+s, 30*sizeof(*states));
             }
-            n = 24;
+            n = job[2];
         }
         if (kind == 3 && (states[s+29] == 2.f || states[s+29] == 3.f)) {
             if (stateEnd > floats - 6) return JNI_FALSE;

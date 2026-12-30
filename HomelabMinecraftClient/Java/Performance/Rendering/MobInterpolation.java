@@ -8,6 +8,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.*;
+import net.minecraft.util.Mth;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -33,7 +37,7 @@ abstract class MobInterpolation extends Entity implements RemoteMob {
 
     @Unique private static final boolean homelab$fastFrost = HudBatch.enabled
         && !Boolean.getBoolean("homelab.disableFrostGuard");
-    @Unique private static final boolean homelab$traceFrost = "1".equals(System.getenv("HOMELAB_PROFILE"));
+    @Unique private static final boolean homelab$profile = "1".equals(System.getenv("HOMELAB_PROFILE"));
     @Unique private static int homelab$frostSkips;
     @Unique private byte homelab$mobType;
     @Unique private static final boolean homelab$pushGuard = HudBatch.enabled
@@ -70,7 +74,7 @@ abstract class MobInterpolation extends Entity implements RemoteMob {
         if (!tracked) return;
         var container = SubLevelContainer.getContainer(level);
         if (container == null || container.getLoadedCount() != 0) return;
-        if (homelab$traceFrost && ++homelab$pushSkips % 2000 == 0)
+        if (homelab$profile && ++homelab$pushSkips % 2000 == 0)
             System.err.println("[Collision] no player contact=" + homelab$pushSkips);
         ci.cancel();
     }
@@ -82,9 +86,47 @@ abstract class MobInterpolation extends Entity implements RemoteMob {
     private void homelab$unfrozen(CallbackInfo ci) {
         if (!homelab$fastFrost || !(level() instanceof ClientLevel)) return;
         if (!homelab$stockMob() || getTicksFrozen() > 0) return;
-        if (homelab$traceFrost && ++homelab$frostSkips % 1000 == 0)
+        if (homelab$profile && ++homelab$frostSkips % 1000 == 0)
             System.err.println("[Collision] unfrozen mobs=" + homelab$frostSkips);
         ci.cancel();
+    }
+
+    @Unique private static int homelab$steps, homelab$checked;
+
+    // Accelerate the actual AI step, without skipping a tick. LivingEntity
+    // still owns both countdowns, head tracking, packet sync and velocity.
+    @Redirect(method = "aiStep", require = 1, allow = 1, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;lerpPositionAndRotationStep(IDDDDD)V"))
+    private void homelab$move(LivingEntity self, int steps, double x, double y, double z, double yaw, double pitch) {
+        Class<?> type = self.getClass();
+        if (ClientRenderOptions.mobStep && HudBatch.enabled && self == (Object)this && steps > 0
+                && (type == Cow.class || type == Sheep.class || type == Pig.class || type == Chicken.class)
+                && level() == Minecraft.getInstance().level && !isPassenger() && !isVehicle()) {
+            if (homelab$pose == null) homelab$pose = new double[12];
+            double[] p = homelab$pose;
+            p[0] = getX(); p[1] = getY(); p[2] = getZ();
+            p[3] = getYRot(); p[4] = getXRot();
+            p[6] = x; p[7] = y; p[8] = z; p[9] = yaw; p[10] = pitch;
+            if (RemoteMob.Step.advance(p, steps, 0)) {
+                if (homelab$profile) {
+                    if ((homelab$steps & 31) == 0) {
+                        double t = 1.0 / steps;
+                        if (p[0] != Mth.lerp(t,getX(),x) || p[1] != Mth.lerp(t,getY(),y)
+                                || p[2] != Mth.lerp(t,getZ(),z) || p[3] != Mth.rotLerp(t,getYRot(),yaw)
+                                || p[4] != Mth.lerp(t,getXRot(),pitch)) throw new AssertionError("Mob pose mismatch");
+                        homelab$checked++;
+                    }
+                    if (++homelab$steps % 500 == 0)
+                        System.err.println("[Collision] normal poses=" + homelab$steps + " checked=" + homelab$checked);
+                }
+                double px = p[0], py = p[1], pz = p[2];
+                float ry = (float)p[3], rx = (float)p[4];
+                setPos(px, py, pz);
+                setRot(ry, rx);
+                return;
+            }
+        }
+        lerpPositionAndRotationStep(steps,x,y,z,yaw,pitch);
     }
 
     @Override

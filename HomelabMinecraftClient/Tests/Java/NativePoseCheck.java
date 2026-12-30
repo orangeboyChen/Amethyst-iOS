@@ -174,6 +174,61 @@ final class NativePoseCheck {
         System.out.println("PASS 480 animal groups vs independent native poses and truncated ranges");
     }
 
+    private static void compound() {
+        Random r = new Random(48);
+        for (int n=2; n<=16; ++n) {
+            int[] jobs = new int[n*8];
+            float[] states = new float[36*n];
+            int[] vertices = new int[216*n*8];
+            ByteBuffer actual = ByteBuffer.allocateDirect(8+vertices.length*4);
+            ByteBuffer expected = ByteBuffer.allocateDirect(actual.capacity());
+            for (int trial=0; trial<32; ++trial) {
+                new Matrix4f().translation(1,-3,trial).rotateY(.4f).scale(.75f).get(states);
+                new Matrix3f().rotateY(.4f).get(states,16);
+                states[25] = states[26] = 0;
+                states[27] = states[28] = 1;
+                states[29] = 2+(trial&1);
+                int words = 0;
+                for (int i=0;i<n;++i) {
+                    int cubes = i==0 ? 3 : 1+r.nextInt(8);
+                    int[] job = {3,4+words*4,cubes*24,36*i,words,LIGHT,OVERLAY,COLOR};
+                    System.arraycopy(job,0,jobs,8*i,8);
+                    System.arraycopy(states,0,states,36*i,30);
+                    for (int j=30;j<36;++j) states[36*i+j] = r.nextFloat(-3,3);
+                    for (int j=0;j<cubes*6;++j) {
+                        System.arraycopy(DATA,0,vertices,words,36);
+                        vertices[words] = Float.floatToIntBits(r.nextFloat());
+                        words += 36;
+                    }
+                }
+                actual.clear().limit(8+4*words);
+                expected.clear().limit(actual.limit());
+                actual.putInt(4,GUARD);
+                if (!MeshBatch.geometry(jobs,n,states,states.length,vertices,words,expected))
+                    throw new AssertionError("Separate bones");
+                for (int i=0;i<n;i++) states[36*i+25] = jobs[8*i+2]/24;
+                states[26] = n;
+                states[29] += 4;
+                jobs[2] = words/9;
+                Arrays.fill(jobs,8,jobs.length,-1);
+                if (!MeshBatch.geometry(jobs,n,states,states.length,vertices,words,actual)
+                        || !actual.equals(expected)) throw new AssertionError("Compound pose mismatch");
+                actual.putInt(4,GUARD);
+                for (float invalid : new float[]{Float.NaN,Float.POSITIVE_INFINITY,0,1.5f,2,9}) {
+                    states[25] = invalid;
+                    if (MeshBatch.geometry(jobs,n,states,states.length,vertices,words,actual)
+                            || actual.getInt(4)!=GUARD) throw new AssertionError("Invalid cube span");
+                }
+                states[25] = 3;
+                if (MeshBatch.geometry(jobs,n-1,states,states.length,vertices,words,actual)
+                        || MeshBatch.geometry(jobs,n,states,states.length-1,vertices,words,actual)
+                        || MeshBatch.geometry(jobs,n,states,states.length,vertices,words-1,actual)
+                        || actual.getInt(4)!=GUARD) throw new AssertionError("Truncated rig");
+            }
+        }
+        System.out.println("PASS 480 compound animal rigs vs separate draws and invalid span rejection");
+    }
+
     public static void main(String[] args) {
         System.load(args[0]);
         for (int i = 0; i < 4; i++) {
@@ -188,6 +243,7 @@ final class NativePoseCheck {
         spindle();
         instances();
         groups();
+        compound();
         float half = (float)(Math.PI/2);
         float[] edges = {0, -0f, .00001f, half, half-.0001f, half+.0001f, -half, 2*half, -2*half, 4*half};
         for (boolean trusted : new boolean[]{false, true}) {

@@ -6,7 +6,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 public interface NativePart {
     int[] homelab$partVertices();
 
-    interface Leaf { int[] homelab$bodyCube(); }
+    interface Leaf {
+        int[] homelab$bodyCube();
+        int[] homelab$boneMesh();
+    }
 
     interface Machine {
         boolean homelab$drawMachine(net.minecraft.world.level.block.entity.BlockEntity entity,

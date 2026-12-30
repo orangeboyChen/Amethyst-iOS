@@ -226,7 +226,36 @@ public final class EntityFastCheck {
         System.out.println("PASS previous water flag, tag clear and NeoForge reset precede the eye probe");
     }
 
+    // The redirect replaces only the inherited position/rotation helper.
+    // Recheck the pinned game before allowing a new override or side effect.
+    static void normalMobSteps() throws Exception {
+        String base = "net/minecraft/world/entity/";
+        String name = "lerpPositionAndRotationStep", desc = "(IDDDDD)V";
+        for (String mob : java.util.List.of("Cow", "Sheep", "Pig", "Chicken")) {
+            String type = base+"animal/"+mob;
+            while (!type.equals(base+"Entity")) {
+                var node = new org.objectweb.asm.tree.ClassNode();
+                new org.objectweb.asm.ClassReader(type).accept(node, org.objectweb.asm.ClassReader.SKIP_CODE);
+                if (node.methods.stream().anyMatch(m -> m.name.equals(name) && m.desc.equals(desc)))
+                    throw new AssertionError("Custom interpolation on "+type);
+                type = node.superName;
+            }
+        }
+        var entity = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(base+"Entity").accept(entity,0);
+        var step = entity.methods.stream().filter(m -> m.name.equals(name) && m.desc.equals(desc))
+            .findFirst().orElseThrow();
+        var calls = new java.util.ArrayList<String>();
+        for (var i : step.instructions)
+            if (i instanceof org.objectweb.asm.tree.MethodInsnNode call) calls.add(call.name);
+        if (!calls.equals(java.util.List.of("getX","lerp","getY","lerp","getZ","lerp",
+                "getYRot","rotLerp","getXRot","lerp","setPos","setRot")))
+            throw new AssertionError("Unexpected motion hooks "+calls);
+        System.out.println("PASS four vanilla mobs inherit the same interpolation and position setters");
+    }
+
     public static void main(String[] args) throws Exception {
+        normalMobSteps();
         System.setProperty("java.vm.name", "Zero test");
         palette();
         frost();

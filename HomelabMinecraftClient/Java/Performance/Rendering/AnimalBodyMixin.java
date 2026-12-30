@@ -8,7 +8,11 @@ import com.nowcent.homelab.minecraftclient.performance.NativePart;
 import dev.engine_room.flywheel.lib.util.ShadersModHelper;
 import java.util.function.Consumer;
 import net.caffeinemc.mods.sodium.api.util.ColorARGB;
-import net.minecraft.client.model.AgeableListModel;
+import net.minecraft.client.model.*;
+import com.nowcent.homelab.minecraftclient.performance.ClientRenderOptions;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,6 +25,51 @@ abstract class AnimalBodyMixin {
     @Unique private static final boolean homelab$group =
         !Boolean.getBoolean("homelab.disableNativeParts") && !Boolean.getBoolean("homelab.disableAnimalGroups");
     @Unique private final int[][] homelab$meshes = new int[16][];
+
+    @Shadow protected abstract Iterable<ModelPart> headParts();
+    @Shadow protected abstract Iterable<ModelPart> bodyParts();
+    @Unique private final ModelPart[] homelab$rig = new ModelPart[16];
+    @Unique private static final boolean homelab$trace = "1".equals(System.getenv("HOMELAB_PROFILE"));
+    @Unique private static int homelab$rigs, homelab$multi;
+
+    // Only the adult branch uses a single parent for both lists. Validate
+    // everything before reserving vertices, so a rejected rig draws once.
+    @Inject(method = "renderToBuffer", require = 1, allow = 1, cancellable = true,
+        at = @At(value = "INVOKE", ordinal = 1,
+            target = "Lnet/minecraft/client/model/AgeableListModel;headParts()Ljava/lang/Iterable;"))
+    private void homelab$adult(PoseStack stack, VertexConsumer consumer, int light, int overlay, int color,
+                                 CallbackInfo ci) {
+        Class<?> model = getClass();
+        if (!homelab$group || !ClientRenderOptions.animalRig ||
+                (model != PigModel.class && model != CowModel.class && model != SheepModel.class
+                    && model != SheepFurModel.class && model != ChickenModel.class)
+                || consumer.getClass() != BufferBuilder.class || !MetalGeometry.enabled()
+                || !RenderSystem.isOnRenderThread() || ShadersModHelper.isShaderPackInUse()) return;
+        var pose = stack.last();
+        if ((pose.pose().properties() & Matrix4f.PROPERTY_AFFINE) == 0
+                || !(headParts() instanceof ImmutableList<ModelPart> head)
+                || !(bodyParts() instanceof ImmutableList<ModelPart> body)) return;
+        int h = head.size(), n = h + body.size();
+        if (h < 1 || n <= h || n > homelab$rig.length) return;
+        int words = 0;
+        for (int i=0; i<n; i++) {
+            ModelPart part = i < h ? head.get(i) : body.get(i-h);
+            if (part.getClass() != ModelPart.class) return;
+            int[] vertices = ((NativePart.Leaf)(Object)part).homelab$boneMesh();
+            if (vertices == null || vertices.length == 0 || vertices.length % 216 != 0) return;
+            homelab$rig[i] = part;
+            homelab$meshes[i] = vertices;
+            words += vertices.length;
+        }
+        if (!MetalGeometry.rig(consumer, pose, homelab$rig, homelab$meshes, n, words,
+                light, overlay, ColorARGB.toABGR(color), ((PoseAccess)(Object)pose).homelab$trustedNormals())) return;
+        if (homelab$trace) {
+            if (words > n*216) homelab$multi++;
+            if (++homelab$rigs % 2000 == 0)
+                System.err.println("[GeoTrace] adult rigs=" + homelab$rigs + " compound=" + homelab$multi);
+        }
+        ci.cancel();
+    }
 
     // The enclosing model has already applied the correct baby head/body
     // transform. Never reorder parts or bypass a custom Iterable.forEach.
