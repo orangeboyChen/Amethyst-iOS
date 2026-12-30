@@ -1,6 +1,13 @@
 package com.nowcent.homelab.minecraftclient.performance.mixin;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity;
+import com.simibubi.create.content.kinetics.simpleRelays.BracketedKineticBlockEntity;
+import dev.engine_room.flywheel.api.visualization.VisualizationManager;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.nowcent.homelab.minecraftclient.performance.HudBatch;
 import com.nowcent.homelab.minecraftclient.performance.NativePart;
@@ -28,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer", remap = false)
-abstract class KineticRenderMixin {
+abstract class KineticRenderMixin implements NativePart.Machine {
     @Unique private static final boolean homelab$reuse = HudBatch.enabled
         && !Boolean.getBoolean("homelab.disableKineticReuse");
     @Unique private static final boolean homelab$profile = "1".equals(System.getenv("HOMELAB_PROFILE"));
@@ -47,6 +54,49 @@ abstract class KineticRenderMixin {
     @Unique private final IdentityHashMap<BlockState,RenderType> homelab$layers = new IdentityHashMap<>();
     @Shadow protected abstract RenderType getRenderType(KineticBlockEntity entity, BlockState state);
     @Shadow protected abstract SuperByteBuffer getRotatedModel(KineticBlockEntity entity, BlockState state);
+
+    @Unique private static int homelab$direct, homelab$verified;
+
+    // The first draw per renderer/state/frame must pass through renderSafe.
+    // Large gears use a different two-part renderer and never enter this map.
+    @Override
+    public boolean homelab$drawMachine(BlockEntity be, PoseStack pose, MultiBufferSource buffers) {
+        if (!homelab$reuse || !homelab$nativeShafts || !homelab$instances || homelab$target != null
+                || homelab$frame != MachineLoad.frameId() || !RenderSystem.isOnRenderThread()
+                || !(buffers instanceof MultiBufferSource.BufferSource)
+                || be.isRemoved() || !(be.getLevel() instanceof ClientLevel level)
+                || level.getClass() != ClientLevel.class || level != Minecraft.getInstance().level) return false;
+        Class<?> type = getClass();
+        if (type == CreativeMotorRenderer.class ? be.getClass() != CreativeMotorBlockEntity.class
+                : type != BracketedKineticBlockEntityRenderer.class || be.getClass() != BracketedKineticBlockEntity.class)
+            return false;
+        BlockState state = be.getBlockState();
+        boolean last = state == homelab$lastState;
+        var mesh = last ? homelab$lastMesh : homelab$meshes.get(state);
+        if (!(mesh instanceof NativePart.Spindle spindle) || ShadersModHelper.isShaderPackInUse()
+                || VisualizationManager.supportsVisualization(level) || KineticDebugger.isActive()
+                || ((KineticStressAccess)((KineticEffectsAccess)be).homelab$effects()).homelab$stress() != 0)
+            return false;
+        var plots = SubLevelContainer.getContainer(level);
+        if (plots == null || plots.getLoadedCount() != 0) return false;
+        var pos = be.getBlockPos();
+        // Use the dispatcher's validated block state, retaining dynamic emission
+        // and sky/block light. Transformed worlds need the mod's own correction.
+        int light = LevelRenderer.getLightColor(level, state, pos);
+        if (homelab$profile && (homelab$direct & 63) == 0) {
+            if (light != LevelRenderer.getLightColor(level, pos)) throw new AssertionError("Kinetic light mismatch");
+            homelab$verified++;
+        }
+        var entity = (KineticBlockEntity)be;
+        var axis = KineticBlockEntityRenderer.getRotationAxisOf(entity);
+        float offset = KineticBlockEntityRenderer.getRotationOffsetForPosition(entity, pos, axis);
+        var layer = last ? homelab$lastLayer : homelab$layers.get(state);
+        if (!spindle.homelab$instance(pose, buffers.getBuffer(layer), light, axis.ordinal(),
+                AnimationTickHolder.getRenderTime(level), entity.getSpeed(), offset)) return false;
+        if (homelab$profile && (++homelab$direct == 1 || homelab$direct % 10000 == 0))
+            System.err.println("[Create] direct=" + homelab$direct + " verified=" + homelab$verified);
+        return true;
+    }
 
     // Enter only after Create has declined Flywheel visualization. These two
     // renderers select their layer (seed 42, EMPTY data) and mesh by state.

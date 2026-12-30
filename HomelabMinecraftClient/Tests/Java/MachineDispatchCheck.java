@@ -48,7 +48,55 @@ final class MachineDispatchCheck {
         require(supplier.instructions.size()==argc+3 && runnable.instructions.size()==argc+3);
         if (owner.equals(pipe)) require(wrapper.instructions.size()==argc+5);
     }
+    // Pin the wrappers bypassed on a repeated, untransformed mechanical draw.
+    // New behavior in these bodies needs review before taking the shortcut.
+    static List<String> calls(MethodNode method) {
+        List<String> names = new ArrayList<>();
+        for (var i : method.instructions)
+            if (i instanceof MethodInsnNode c) names.add(c.name);
+        return names;
+    }
+    static void verifyRenderDispatch() throws Exception {
+        String client = "net/minecraft/client/renderer/";
+        String renderer = client+"blockentity/BlockEntityRenderer";
+        String entity = "net/minecraft/world/level/block/entity/BlockEntity";
+        String pose = "Lcom/mojang/blaze3d/vertex/PoseStack;L"+client+"MultiBufferSource;";
+        String setup = "(L"+renderer+";L"+entity+";F"+pose+")V";
+        var dispatcher = method(client+"blockentity/BlockEntityRenderDispatcher","setupAndRender",setup);
+        require(calls(dispatcher).equals(List.of("getLevel","getBlockPos","getLightColor","render")));
+        String safe = "com/simibubi/create/foundation/blockEntity/renderer/SafeBlockEntityRenderer";
+        require(calls(method(safe,"render","(L"+entity+";F"+pose+"II)V"))
+            .equals(List.of("isInvalid","renderSafe")));
+        require(calls(method(safe,"isInvalid","(L"+entity+";)Z"))
+            .equals(List.of("hasLevel","getBlockState","getBlock")));
+        String draw = "(L"+kinetic+";F"+pose+"II)V";
+        require(calls(method(kinetic+"Renderer","renderSafe",draw)).equals(List.of("getLevel",
+            "supportsVisualization","getRenderedBlockState","getRenderType","getRotatedModel",
+            "getBuffer","renderRotatingBuffer")));
+        String bracket = root+"kinetics/simpleRelays/BracketedKineticBlockEntity";
+        var relay = method(bracket+"Renderer","renderSafe","(L"+bracket+";F"+pose+"II)V");
+        var normal = call(relay,kinetic+"Renderer","renderSafe",draw);
+        require(normal.getNext().getOpcode()==Opcodes.RETURN);
+        require(calls(relay).subList(0,5).equals(List.of("getLevel","supportsVisualization",
+            "getBlockState","has","renderSafe")));
+        var direct = method(mix+"KineticRenderMixin","homelab$drawMachine","(L"+entity+";"+pose+")Z");
+        String source = client+"MultiBufferSource$BufferSource";
+        String iris = "net/irisshaders/batchedentityrendering/impl/FullyBufferedMultiBufferSource";
+        require(new ClassReader(iris).getSuperName().equals(source));
+        boolean acceptsSubclass = false;
+        for (var i : direct.instructions)
+            if (i instanceof TypeInsnNode t && t.getOpcode()==Opcodes.INSTANCEOF && t.desc.equals(source))
+                acceptsSubclass = true;
+        require(acceptsSubclass);
+        var steps = calls(direct);
+        require(steps.containsAll(List.of("frameId","supportsVisualization","isShaderPackInUse",
+            "isActive","homelab$stress","getLoadedCount","getLightColor","getRenderTime",
+            "getSpeed","getRotationOffsetForPosition","homelab$instance")));
+        require(Collections.frequency(steps,"homelab$instance")==1);
+        System.out.println("PASS repeated kinetic dispatch, live animation and fallback guards");
+    }
     public static void main(String[] args0) throws Exception {
+        verifyRenderDispatch();
         var tick = method(pipe,"tickFlowProgress","(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V");
         for (String wrapper : List.of("spawnParticles","spawnSplashOnRim")) {
             String desc = "("+args+")V";

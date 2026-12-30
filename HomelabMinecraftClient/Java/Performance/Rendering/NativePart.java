@@ -8,6 +8,11 @@ public interface NativePart {
 
     interface Leaf { int[] homelab$bodyCube(); }
 
+    interface Machine {
+        boolean homelab$drawMachine(net.minecraft.world.level.block.entity.BlockEntity entity,
+                                    PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers);
+    }
+
     interface Spindle {
         boolean homelab$instance(PoseStack pose, VertexConsumer consumer, int light, int axis,
                                  float time, float speed, float offset);

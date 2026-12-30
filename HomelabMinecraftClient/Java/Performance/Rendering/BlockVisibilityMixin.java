@@ -12,6 +12,8 @@ import dev.engine_room.flywheel.lib.util.ShadersModHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import com.nowcent.homelab.minecraftclient.performance.NativePart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.phys.Vec3;
@@ -22,6 +24,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = BlockEntityRenderDispatcher.class, remap = false)
 abstract class BlockVisibilityMixin {
+    // Inside tryRender, after dispatcher validity, distance and occlusion checks.
+    // Keep Sodium's damage overlay, glow handling and pose stack intact.
+    @Inject(method = "setupAndRender", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
+    private static void homelab$machine(BlockEntityRenderer<?> renderer, BlockEntity entity, float partial,
+                                         PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
+        if (ClientRenderOptions.fastMachines && renderer instanceof NativePart.Machine machine
+                && machine.homelab$drawMachine(entity, pose, buffers)) ci.cancel();
+    }
+
     @Unique private final DepthBudget homelab$depth = new DepthBudget();
     @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 1)
     private void homelab$visibility(BlockEntity entity, float partial, PoseStack pose,
