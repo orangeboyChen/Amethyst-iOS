@@ -1,0 +1,977 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04DF5203BAF8299935F7BDAC /* Touch.m in Sources */ = {isa = PBXBuildFile; fileRef = 4C9A3D04DE13B21E15C77749 /* Touch.m */; };
+		0D79314B40613A7D621237B8 /* KeyboardPrompt.m in Sources */ = {isa = PBXBuildFile; fileRef = 3824DCD91AC7F4F44F98D86D /* KeyboardPrompt.m */; };
+		25783BC7FC0CB18649A0AD68 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D3B052208D5C00AFB68B15D9 /* Assets.xcassets */; };
+		399715ED95C4F9E4A2C4CBFF /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7E4B57AA380AFB48E8F452F4 /* Security.framework */; };
+		3C5E71AC97DD4CEEDE57FB91 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A6B537663DC9470BF17B7E0F /* QuartzCore.framework */; };
+		610EAFBC2D4079B81D003A22 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = AEA4FB72D56487D9E03B1C4C /* main.m */; };
+		685D752340FC232E20F97E5D /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCCC1B4A40CA74F029A4CCF /* LoginView.swift */; };
+		751BC31307C10D18CC84CB7C /* JavaRuntime.c in Sources */ = {isa = PBXBuildFile; fileRef = 83A3ADE08751C4063BB61C2B /* JavaRuntime.c */; settings = {COMPILER_FLAGS = "-O3"; }; };
+		847CC26DD1CDA1EEE207EB2D /* GameScene.m in Sources */ = {isa = PBXBuildFile; fileRef = A02B5B531D838321F21D6329 /* GameScene.m */; };
+		8A7E64714A87F5E1891ACBB0 /* Brand.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B5FF559C9E336A17E32D8AFF /* Brand.xcassets */; };
+		94F68165C389D4C723790391 /* GameViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = C393149ADB5A5906DC99D70C /* GameViewController.m */; };
+		993B29209CAEC1D6C1ECEDAE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4C40B6AF8B34F2718F75FAB7 /* Foundation.framework */; };
+		A025DE4A63A980E73FA40AA1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5B876355EC14D330DEBDA6E7 /* GameController.framework */; };
+		A785C5AF020188C1CB1F07A1 /* MinecraftAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D042173CF18388E5FA054B /* MinecraftAccount.swift */; };
+		AA78B9AB2232197BA462AEA9 /* MetalView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9D81306037A5BFEB6B860490 /* MetalView.m */; };
+		ABC71E27EBE7332EE9E3E4BE /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FD0205E523D0BE56B14F1D27 /* AuthenticationServices.framework */; };
+		ADEE83DB763CDCFDFFBF02E1 /* LaunchProgress.m in Sources */ = {isa = PBXBuildFile; fileRef = 7DA0D5AD513904CD35CC02C6 /* LaunchProgress.m */; };
+		B374749EDA398686238A2FF7 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9663D6A8473786C813F8F9A /* UIKit.framework */; };
+		C7CBE7BC0E1A4DB3F3F80854 /* Controls.m in Sources */ = {isa = PBXBuildFile; fileRef = 8077D7154DEF96485D0BCEA3 /* Controls.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		029B872F82BCEF8D46B9DFFE /* HudMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = HudMixin.java; sourceTree = "<group>"; };
+		04E9A884525D6D2E91468403 /* WeatherNoise.java */ = {isa = PBXFileReference; includeInIndex = 1; path = WeatherNoise.java; sourceTree = "<group>"; };
+		05C82F1C639597D58B70713D /* BlockModelMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockModelMixin.java; sourceTree = "<group>"; };
+		06E911C7FEE3D343D08646E5 /* release.rb */ = {isa = PBXFileReference; includeInIndex = 1; path = release.rb; sourceTree = "<group>"; };
+		07F248F039AA5BFFB42B6735 /* ShapeSupport.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ShapeSupport.java; sourceTree = "<group>"; };
+		0CC9A215AEB24D38D9D1010A /* build-app.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "build-app.sh"; sourceTree = "<group>"; };
+		106672D41C85400D8DF43342 /* HomelabMinecraftClient.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HomelabMinecraftClient.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		157956677970921A235D4DB1 /* simulator.py */ = {isa = PBXFileReference; includeInIndex = 1; path = simulator.py; sourceTree = "<group>"; };
+		174BD1966D1F595FE425627E /* depth.c */ = {isa = PBXFileReference; includeInIndex = 1; path = depth.c; sourceTree = "<group>"; };
+		18F299EBE379DA99ACDFC6C6 /* ChatInputMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ChatInputMixin.java; sourceTree = "<group>"; };
+		1B4059FA5E28DEA0224E4212 /* MetalOutput.java */ = {isa = PBXFileReference; includeInIndex = 1; path = MetalOutput.java; sourceTree = "<group>"; };
+		1D9D0A12892411A9448B69C3 /* HudBatch.java */ = {isa = PBXFileReference; includeInIndex = 1; path = HudBatch.java; sourceTree = "<group>"; };
+		1DF2E6873D709CBA1EDF2B56 /* ColorSample.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ColorSample.java; sourceTree = "<group>"; };
+		1E729E9DCF3F192E8185DA36 /* Fastfile */ = {isa = PBXFileReference; includeInIndex = 1; path = Fastfile; sourceTree = "<group>"; };
+		224B05C5E005F8E6331420D8 /* MetalView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MetalView.h; sourceTree = "<group>"; };
+		251C42619BCA7AA59AA1B694 /* RuntimeCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = RuntimeCheck.java; sourceTree = "<group>"; };
+		278AFF75005425AB88FEADED /* IngredientCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = IngredientCheck.java; sourceTree = "<group>"; };
+		2A4A659684F96EAC8A7787CD /* FrameworkCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = FrameworkCheck.java; sourceTree = "<group>"; };
+		2C5973F25603C90901661A56 /* BlockModelAccess.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockModelAccess.java; sourceTree = "<group>"; };
+		2D008E6828256348F22736B9 /* PackageCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = PackageCheck.java; sourceTree = "<group>"; };
+		2FA4BE3EAD8279512EB1BBE3 /* build-freetype.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "build-freetype.sh"; sourceTree = "<group>"; };
+		3370B037373D9C797F824C00 /* BiomeCorner.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BiomeCorner.java; sourceTree = "<group>"; };
+		348C7C942BC848A4B0622056 /* ScreenInput.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ScreenInput.java; sourceTree = "<group>"; };
+		355CEEF0531745BBADD14B17 /* zero.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = zero.sh; sourceTree = "<group>"; };
+		362137604277B37D3EBA5E49 /* ModelDispatchMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ModelDispatchMixin.java; sourceTree = "<group>"; };
+		37E990CF04C83E87F68441CF /* StateLocationMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = StateLocationMixin.java; sourceTree = "<group>"; };
+		3824DCD91AC7F4F44F98D86D /* KeyboardPrompt.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = KeyboardPrompt.m; sourceTree = "<group>"; };
+		3967B0D96B73481C59200827 /* LeafShapeMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = LeafShapeMixin.java; sourceTree = "<group>"; };
+		3B249E48775D3950206B31D5 /* Runtime.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = Runtime.m; sourceTree = "<group>"; };
+		3D6D3CA07DE07D4DD3E7C441 /* assets.py */ = {isa = PBXFileReference; includeInIndex = 1; path = assets.py; sourceTree = "<group>"; };
+		3D7A882410F597FE2F059A5B /* mods.sha256 */ = {isa = PBXFileReference; includeInIndex = 1; path = mods.sha256; sourceTree = "<group>"; };
+		3D7D5C530F6FBD0BA6BEF0F4 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; path = README.md; sourceTree = "<group>"; };
+		3F3AA94EB64C02DE29E0D679 /* BridgePaths.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BridgePaths.java; sourceTree = "<group>"; };
+		3F3B84A88212B215A8E7D793 /* release_test.rb */ = {isa = PBXFileReference; includeInIndex = 1; path = release_test.rb; sourceTree = "<group>"; };
+		3FC940BDBB37477EB8ACC7C0 /* FullBlockMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = FullBlockMixin.java; sourceTree = "<group>"; };
+		41B1EED7CAB34EBDAA92CBE0 /* GameViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = GameViewController.h; sourceTree = "<group>"; };
+		41B857E29C7274766E4C86C5 /* WallShapesMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = WallShapesMixin.java; sourceTree = "<group>"; };
+		42A01BFD6B4E6697F78E3BB7 /* Controls.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = Controls.h; sourceTree = "<group>"; };
+		43CDAAB16C02AF5A0B271EFA /* EditInputMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = EditInputMixin.java; sourceTree = "<group>"; };
+		4592FDD92A50F9327B6880AD /* MetalTerrain.inc */ = {isa = PBXFileReference; includeInIndex = 1; path = MetalTerrain.inc; sourceTree = "<group>"; };
+		460C5AC3FEF19715D5B7111C /* present.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = present.m; sourceTree = "<group>"; };
+		46B8E758E6D695722B58A502 /* depth.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = depth.sh; sourceTree = "<group>"; };
+		47F3DBE4AE44275B2459992A /* AddressInputMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = AddressInputMixin.java; sourceTree = "<group>"; };
+		49A1380DBB826EFB6679F936 /* TerrainLightMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = TerrainLightMixin.java; sourceTree = "<group>"; };
+		4A68C2EACD1A062EF29859D9 /* Gemfile */ = {isa = PBXFileReference; includeInIndex = 1; path = Gemfile; sourceTree = "<group>"; };
+		4C40B6AF8B34F2718F75FAB7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		4C9A3D04DE13B21E15C77749 /* Touch.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = Touch.m; sourceTree = "<group>"; };
+		4DBF8C8542B80BCABFB49190 /* PrecipitationMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = PrecipitationMixin.java; sourceTree = "<group>"; };
+		4DD08939E525B77A64414050 /* homelabclientperf.mixins.json */ = {isa = PBXFileReference; includeInIndex = 1; path = homelabclientperf.mixins.json; sourceTree = "<group>"; };
+		4F860195FE8EE959DFF6A71A /* weather.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = weather.sh; sourceTree = "<group>"; };
+		52956DC29BCB25D7B6B41D62 /* log4j2-client.xml */ = {isa = PBXFileReference; includeInIndex = 1; path = "log4j2-client.xml"; sourceTree = "<group>"; };
+		55212F9F51EB1CD4EECC3132 /* Touch.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = Touch.h; sourceTree = "<group>"; };
+		560A6F63003F891B4287E6DC /* ServerRetry.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ServerRetry.java; sourceTree = "<group>"; };
+		563B72BCB0105815CDB7F2A1 /* MultipartSelectors.java */ = {isa = PBXFileReference; includeInIndex = 1; path = MultipartSelectors.java; sourceTree = "<group>"; };
+		58613E0BAF66902AC42266B1 /* ClientLevelMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ClientLevelMixin.java; sourceTree = "<group>"; };
+		59A23D78F0BCC75636003820 /* StateDefinitionMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = StateDefinitionMixin.java; sourceTree = "<group>"; };
+		5A1318AAD47AAC6ED355E0BF /* TerrainMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = TerrainMixin.java; sourceTree = "<group>"; };
+		5A137AA69B7758D2C4C29261 /* StateLocation.java */ = {isa = PBXFileReference; includeInIndex = 1; path = StateLocation.java; sourceTree = "<group>"; };
+		5B876355EC14D330DEBDA6E7 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/GameController.framework; sourceTree = DEVELOPER_DIR; };
+		5D0590AC00F17E736B9206A2 /* ConnectMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ConnectMixin.java; sourceTree = "<group>"; };
+		5EDB8E89041408FEB482A601 /* StateLinks.java */ = {isa = PBXFileReference; includeInIndex = 1; path = StateLinks.java; sourceTree = "<group>"; };
+		629B1A02A9D2CB8A3622C8C7 /* NeighbourTable.java */ = {isa = PBXFileReference; includeInIndex = 1; path = NeighbourTable.java; sourceTree = "<group>"; };
+		6389B13080605919B6058D9C /* Gemfile.lock */ = {isa = PBXFileReference; includeInIndex = 1; path = Gemfile.lock; sourceTree = "<group>"; };
+		64006FE0A6F179686D791D4C /* WeatherCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = WeatherCheck.java; sourceTree = "<group>"; };
+		65E934E5E4F52C281925DDF3 /* check-ipa.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "check-ipa.sh"; sourceTree = "<group>"; };
+		660E7773835F2AB1D1260966 /* evidence.py */ = {isa = PBXFileReference; includeInIndex = 1; path = evidence.py; sourceTree = "<group>"; };
+		683EAB321EFF0BE8DDDF6294 /* ShapeGrid.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ShapeGrid.java; sourceTree = "<group>"; };
+		6E84D5872F905E7322F2E9CF /* LeafCache.java */ = {isa = PBXFileReference; includeInIndex = 1; path = LeafCache.java; sourceTree = "<group>"; };
+		6ED5C3A26A5D3FC773EF3FAE /* frameworks.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = frameworks.sh; sourceTree = "<group>"; };
+		71BEED7A6656CE41F073D1EF /* QuadCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = QuadCheck.java; sourceTree = "<group>"; };
+		746E368CEF6F97AF8044072E /* ModelBakeryMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ModelBakeryMixin.java; sourceTree = "<group>"; };
+		7875808A57B7BB3905B0EEB0 /* LaunchProgress.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LaunchProgress.h; sourceTree = "<group>"; };
+		7BDE0E06ED4032083DA0BBAD /* neoforge.mods.toml */ = {isa = PBXFileReference; includeInIndex = 1; path = neoforge.mods.toml; sourceTree = "<group>"; };
+		7C9ECBE34FF8E3631C4A3B84 /* MetalPresent.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = MetalPresent.m; sourceTree = "<group>"; };
+		7DA0D5AD513904CD35CC02C6 /* LaunchProgress.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LaunchProgress.m; sourceTree = "<group>"; };
+		7E4B57AA380AFB48E8F452F4 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Security.framework; sourceTree = DEVELOPER_DIR; };
+		7E9D4D57F422C80DEA5248D8 /* BlockRebuildMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockRebuildMixin.java; sourceTree = "<group>"; };
+		8077D7154DEF96485D0BCEA3 /* Controls.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = Controls.m; sourceTree = "<group>"; };
+		81CE8CA51E5688BB1DAB87E8 /* RecipeAnvilMenu.java */ = {isa = PBXFileReference; includeInIndex = 1; path = RecipeAnvilMenu.java; sourceTree = "<group>"; };
+		825AC16EAC627612BC1CE5CE /* packages.py */ = {isa = PBXFileReference; includeInIndex = 1; path = packages.py; sourceTree = "<group>"; };
+		8382E41C03E763FA561C097E /* RecipeAnvilMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = RecipeAnvilMixin.java; sourceTree = "<group>"; };
+		83A3ADE08751C4063BB61C2B /* JavaRuntime.c */ = {isa = PBXFileReference; includeInIndex = 1; path = JavaRuntime.c; sourceTree = "<group>"; };
+		85F86EA607762F162861BD03 /* IngredientSearchMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = IngredientSearchMixin.java; sourceTree = "<group>"; };
+		8667CEE39C7A16F9D12C4F97 /* grab.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = grab.sh; sourceTree = "<group>"; };
+		8C1C80AA64F6CCF0D6A4804C /* timeline.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = timeline.m; sourceTree = "<group>"; };
+		8CCCC1B4A40CA74F029A4CCF /* LoginView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		8D1FAC3F92408D8C6B8FEDC6 /* HudSpritesMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = HudSpritesMixin.java; sourceTree = "<group>"; };
+		8FEE1331D39FC7BC901387BC /* ingredients.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = ingredients.sh; sourceTree = "<group>"; };
+		902402AF761B792722936B4B /* HomelabPackages.java */ = {isa = PBXFileReference; includeInIndex = 1; path = HomelabPackages.java; sourceTree = "<group>"; };
+		910D0F70ECFBB39ECCA74522 /* BiomeMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BiomeMixin.java; sourceTree = "<group>"; };
+		91642930124F9102F7BACE63 /* BaseLeafShapeMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BaseLeafShapeMixin.java; sourceTree = "<group>"; };
+		92514C82FBC666C416586F2A /* Launcher.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = Launcher.m; sourceTree = "<group>"; };
+		9305F92B720BE2A905029A7A /* pack.py */ = {isa = PBXFileReference; includeInIndex = 1; path = pack.py; sourceTree = "<group>"; };
+		95AE5231D6DD37458BB037FE /* ServerChecks.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ServerChecks.java; sourceTree = "<group>"; };
+		963F07623CFB7874F303B67B /* LoginView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LoginView.h; sourceTree = "<group>"; };
+		96BA2CCC9D927D57939DC287 /* stage-runtime.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "stage-runtime.sh"; sourceTree = "<group>"; };
+		971BEF82598D1CF6F8132240 /* ServerCheckMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ServerCheckMixin.java; sourceTree = "<group>"; };
+		97AB10531C2BC99847849C7A /* ShapeSupportMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ShapeSupportMixin.java; sourceTree = "<group>"; };
+		99D0DD615D72691B3AA3927E /* RetryMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = RetryMixin.java; sourceTree = "<group>"; };
+		9AEE99D1392A4D84C2511985 /* HotbarMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = HotbarMixin.java; sourceTree = "<group>"; };
+		9BF5148DEB19322721FA0F43 /* build-bridge.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "build-bridge.sh"; sourceTree = "<group>"; };
+		9D81306037A5BFEB6B860490 /* MetalView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = MetalView.m; sourceTree = "<group>"; };
+		9EC23E930A1D9ACD12D235D6 /* build-iphone.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "build-iphone.sh"; sourceTree = "<group>"; };
+		A02B5B531D838321F21D6329 /* GameScene.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GameScene.m; sourceTree = "<group>"; };
+		A394EB3F341BE6A2852B3DBF /* terrain.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = terrain.sh; sourceTree = "<group>"; };
+		A6B537663DC9470BF17B7E0F /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/QuartzCore.framework; sourceTree = DEVELOPER_DIR; };
+		A6B65708642EDA87E618D4F6 /* BlockCacheMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockCacheMixin.java; sourceTree = "<group>"; };
+		A711582C7C193DD2D7DE5586 /* TerrainAtlasMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = TerrainAtlasMixin.java; sourceTree = "<group>"; };
+		A84E7EB67DAC72BE55E70610 /* FogRendererMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = FogRendererMixin.java; sourceTree = "<group>"; };
+		A941ACA3F9A46AC299BEFC3B /* quads.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = quads.sh; sourceTree = "<group>"; };
+		AA7D95B57CEA0C751024A546 /* BiomeCorner.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = BiomeCorner.h; sourceTree = "<group>"; };
+		AB40C2CF59102178738D19AB /* MetalOutputMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = MetalOutputMixin.java; sourceTree = "<group>"; };
+		ADEC3D734BE0BE7BD58F73B4 /* AmbientAnimationMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = AmbientAnimationMixin.java; sourceTree = "<group>"; };
+		AEA4FB72D56487D9E03B1C4C /* main.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		B100A75DA284514100ABFD49 /* terrain.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = terrain.m; sourceTree = "<group>"; };
+		B1C4CE083BFCD33C5F861BA7 /* MetalTargetMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = MetalTargetMixin.java; sourceTree = "<group>"; };
+		B1E924DFAEC690DB426DB5E9 /* PrecomputeOpcodes.java */ = {isa = PBXFileReference; includeInIndex = 1; path = PrecomputeOpcodes.java; sourceTree = "<group>"; };
+		B5FF559C9E336A17E32D8AFF /* Brand.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Brand.xcassets; sourceTree = "<group>"; };
+		B62D36140B402B5FF280BEA7 /* IngredientIndex.java */ = {isa = PBXFileReference; includeInIndex = 1; path = IngredientIndex.java; sourceTree = "<group>"; };
+		B705CD446EBFF6A3CA245208 /* SelectorMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = SelectorMixin.java; sourceTree = "<group>"; };
+		B87C52945DAEAEBEDC9CE31A /* BlockModelBatch.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockModelBatch.java; sourceTree = "<group>"; };
+		B9EB51C2B2DC98A1085F1E51 /* IndexPackages.java */ = {isa = PBXFileReference; includeInIndex = 1; path = IndexPackages.java; sourceTree = "<group>"; };
+		C077C07D86A888CFE52D4E2C /* SurfaceBridge.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = SurfaceBridge.m; sourceTree = "<group>"; };
+		C1FDE03F4F5785F6A62DB116 /* LeafGeometry.java */ = {isa = PBXFileReference; includeInIndex = 1; path = LeafGeometry.java; sourceTree = "<group>"; };
+		C393149ADB5A5906DC99D70C /* GameViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = GameViewController.m; sourceTree = "<group>"; };
+		C6BDA26BC4B79D930BB7FF0F /* IngredientSearch.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = IngredientSearch.h; sourceTree = "<group>"; };
+		C6FCF8E7B3749CCF718740A0 /* startup.py */ = {isa = PBXFileReference; includeInIndex = 1; path = startup.py; sourceTree = "<group>"; };
+		C8DCF1D0A458CBCEFAC591CA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C8E296699FAB57AC51C48264 /* timeline.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = timeline.sh; sourceTree = "<group>"; };
+		CAC150DC1F2708BC85DAA0D8 /* present.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = present.sh; sourceTree = "<group>"; };
+		CD3021961888CDBA0F1E827F /* Appfile */ = {isa = PBXFileReference; includeInIndex = 1; path = Appfile; sourceTree = "<group>"; };
+		D09139F3E7504ED55ABF6B01 /* voicechat-client.properties */ = {isa = PBXFileReference; includeInIndex = 1; path = "voicechat-client.properties"; sourceTree = "<group>"; };
+		D175CE038555935FF2463058 /* BlockStateModelsMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BlockStateModelsMixin.java; sourceTree = "<group>"; };
+		D3B052208D5C00AFB68B15D9 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../../Natives/Assets.xcassets; sourceTree = "<group>"; };
+		D7405FA7910B80664C3A4E79 /* Terrain.metal */ = {isa = PBXFileReference; includeInIndex = 1; path = Terrain.metal; sourceTree = "<group>"; };
+		D8D042173CF18388E5FA054B /* MinecraftAccount.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MinecraftAccount.swift; sourceTree = "<group>"; };
+		D987BA899A55D6AB96191CEB /* QuadCache.java */ = {isa = PBXFileReference; includeInIndex = 1; path = QuadCache.java; sourceTree = "<group>"; };
+		DB82AD13E5A2D5D3745B1E33 /* QuadLookup.java */ = {isa = PBXFileReference; includeInIndex = 1; path = QuadLookup.java; sourceTree = "<group>"; };
+		E0540C187F25F3C8CD3233D9 /* JavaRuntime.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = JavaRuntime.h; sourceTree = "<group>"; };
+		E0DB08A0981AA2BC2F286A05 /* KeyboardPrompt.java */ = {isa = PBXFileReference; includeInIndex = 1; path = KeyboardPrompt.java; sourceTree = "<group>"; };
+		E2AC8AEBAF9970DA07C20258 /* IngredientSearch.java */ = {isa = PBXFileReference; includeInIndex = 1; path = IngredientSearch.java; sourceTree = "<group>"; };
+		E4A712463AE7A5EA8354D04E /* VoiceCheck.java */ = {isa = PBXFileReference; includeInIndex = 1; path = VoiceCheck.java; sourceTree = "<group>"; };
+		E721FA4576C590E16C68B04B /* VoiceLoader.java */ = {isa = PBXFileReference; includeInIndex = 1; path = VoiceLoader.java; sourceTree = "<group>"; };
+		E9663D6A8473786C813F8F9A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
+		EB8609BC6F63C0D5D3E21ED9 /* run-simulator.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "run-simulator.sh"; sourceTree = "<group>"; };
+		F11ED1E3650119B018821BBD /* grab.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = grab.m; sourceTree = "<group>"; };
+		F3B418D92DD5D4138C3EB2E6 /* QuadLookup.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = QuadLookup.h; sourceTree = "<group>"; };
+		F5F2A28F5CAAD6C7B871ED69 /* BootstrapMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = BootstrapMixin.java; sourceTree = "<group>"; };
+		F622DECB7F9E22D6ABA55338 /* MetalFrame.java */ = {isa = PBXFileReference; includeInIndex = 1; path = MetalFrame.java; sourceTree = "<group>"; };
+		F96CB530449DE18BEB90E73C /* ShaderSamplersMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = ShaderSamplersMixin.java; sourceTree = "<group>"; };
+		FB1994ABCBC54630DC890A62 /* Present.metal */ = {isa = PBXFileReference; includeInIndex = 1; path = Present.metal; sourceTree = "<group>"; };
+		FD0205E523D0BE56B14F1D27 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/AuthenticationServices.framework; sourceTree = DEVELOPER_DIR; };
+		FD05C488EFAFD4E960E0DFA5 /* TerrainBufferMixin.java */ = {isa = PBXFileReference; includeInIndex = 1; path = TerrainBufferMixin.java; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		59CE1C34379AB068068CD554 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				993B29209CAEC1D6C1ECEDAE /* Foundation.framework in Frameworks */,
+				A025DE4A63A980E73FA40AA1 /* GameController.framework in Frameworks */,
+				3C5E71AC97DD4CEEDE57FB91 /* QuartzCore.framework in Frameworks */,
+				B374749EDA398686238A2FF7 /* UIKit.framework in Frameworks */,
+				ABC71E27EBE7332EE9E3E4BE /* AuthenticationServices.framework in Frameworks */,
+				399715ED95C4F9E4A2C4CBFF /* Security.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		02BE6B0EB747A56C1C37A933 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				106672D41C85400D8DF43342 /* HomelabMinecraftClient.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		05A6B7165F91081D140B3850 /* Java */ = {
+			isa = PBXGroup;
+			children = (
+				278AFF75005425AB88FEADED /* IngredientCheck.java */,
+				2D008E6828256348F22736B9 /* PackageCheck.java */,
+				71BEED7A6656CE41F073D1EF /* QuadCheck.java */,
+				64006FE0A6F179686D791D4C /* WeatherCheck.java */,
+				8FEE1331D39FC7BC901387BC /* ingredients.sh */,
+				825AC16EAC627612BC1CE5CE /* packages.py */,
+				A941ACA3F9A46AC299BEFC3B /* quads.sh */,
+				4F860195FE8EE959DFF6A71A /* weather.sh */,
+			);
+			name = Java;
+			path = Java;
+			sourceTree = "<group>";
+		};
+		0A5A555FBBE7E86393332F87 /* HomelabMinecraftClient */ = {
+			isa = PBXGroup;
+			children = (
+				E28CCB2AE40F5875C6AC0BFC /* Sources */,
+				6EF6AA64A527647F07B566E1 /* Resources */,
+				DE05519EDB303FFC2D068BB3 /* Java */,
+				2AFE1B776FFC72EF2B62B782 /* Scripts */,
+				5A05E8E69655A44ABD03A64A /* Tests */,
+				1EB7137E0CEE0CE5FAA847B4 /* fastlane */,
+				4A68C2EACD1A062EF29859D9 /* Gemfile */,
+				6389B13080605919B6058D9C /* Gemfile.lock */,
+				3D7D5C530F6FBD0BA6BEF0F4 /* README.md */,
+			);
+			name = HomelabMinecraftClient;
+			path = HomelabMinecraftClient;
+			sourceTree = "<group>";
+		};
+		0CA31AABFF1A077199A8AAEE /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				42A01BFD6B4E6697F78E3BB7 /* Controls.h */,
+				8077D7154DEF96485D0BCEA3 /* Controls.m */,
+				3824DCD91AC7F4F44F98D86D /* KeyboardPrompt.m */,
+				55212F9F51EB1CD4EECC3132 /* Touch.h */,
+				4C9A3D04DE13B21E15C77749 /* Touch.m */,
+			);
+			name = Input;
+			path = Input;
+			sourceTree = "<group>";
+		};
+		1EB7137E0CEE0CE5FAA847B4 /* fastlane */ = {
+			isa = PBXGroup;
+			children = (
+				1E729E9DCF3F192E8185DA36 /* Fastfile */,
+				CD3021961888CDBA0F1E827F /* Appfile */,
+				06E911C7FEE3D343D08646E5 /* release.rb */,
+			);
+			name = fastlane;
+			path = fastlane;
+			sourceTree = "<group>";
+		};
+		29C5BBC6D9884BF4EC07816A /* Java */ = {
+			isa = PBXGroup;
+			children = (
+				902402AF761B792722936B4B /* HomelabPackages.java */,
+				B9EB51C2B2DC98A1085F1E51 /* IndexPackages.java */,
+				B1E924DFAEC690DB426DB5E9 /* PrecomputeOpcodes.java */,
+				3F3AA94EB64C02DE29E0D679 /* BridgePaths.java */,
+			);
+			name = Java;
+			path = Java;
+			sourceTree = "<group>";
+		};
+		2AFE1B776FFC72EF2B62B782 /* Scripts */ = {
+			isa = PBXGroup;
+			children = (
+				29C5BBC6D9884BF4EC07816A /* Java */,
+				3D6D3CA07DE07D4DD3E7C441 /* assets.py */,
+				0CC9A215AEB24D38D9D1010A /* build-app.sh */,
+				9BF5148DEB19322721FA0F43 /* build-bridge.sh */,
+				9EC23E930A1D9ACD12D235D6 /* build-iphone.sh */,
+				65E934E5E4F52C281925DDF3 /* check-ipa.sh */,
+				660E7773835F2AB1D1260966 /* evidence.py */,
+				9305F92B720BE2A905029A7A /* pack.py */,
+				EB8609BC6F63C0D5D3E21ED9 /* run-simulator.sh */,
+				157956677970921A235D4DB1 /* simulator.py */,
+				96BA2CCC9D927D57939DC287 /* stage-runtime.sh */,
+				355CEEF0531745BBADD14B17 /* zero.sh */,
+				2FA4BE3EAD8279512EB1BBE3 /* build-freetype.sh */,
+			);
+			name = Scripts;
+			path = Scripts;
+			sourceTree = "<group>";
+		};
+		30E0EA6FF28802A757EE3B12 /* Rendering */ = {
+			isa = PBXGroup;
+			children = (
+				41B1EED7CAB34EBDAA92CBE0 /* GameViewController.h */,
+				C393149ADB5A5906DC99D70C /* GameViewController.m */,
+				7C9ECBE34FF8E3631C4A3B84 /* MetalPresent.m */,
+				4592FDD92A50F9327B6880AD /* MetalTerrain.inc */,
+				224B05C5E005F8E6331420D8 /* MetalView.h */,
+				9D81306037A5BFEB6B860490 /* MetalView.m */,
+				FB1994ABCBC54630DC890A62 /* Present.metal */,
+				C077C07D86A888CFE52D4E2C /* SurfaceBridge.m */,
+				D7405FA7910B80664C3A4E79 /* Terrain.metal */,
+			);
+			name = Rendering;
+			path = Rendering;
+			sourceTree = "<group>";
+		};
+		356780050FEE2667C9B1CD20 /* Recipes */ = {
+			isa = PBXGroup;
+			children = (
+				B62D36140B402B5FF280BEA7 /* IngredientIndex.java */,
+				85F86EA607762F162861BD03 /* IngredientSearchMixin.java */,
+				81CE8CA51E5688BB1DAB87E8 /* RecipeAnvilMenu.java */,
+				8382E41C03E763FA561C097E /* RecipeAnvilMixin.java */,
+			);
+			name = Recipes;
+			path = Recipes;
+			sourceTree = "<group>";
+		};
+		361511DDD17FF41FE7AF2CAB /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				F11ED1E3650119B018821BBD /* grab.m */,
+				8667CEE39C7A16F9D12C4F97 /* grab.sh */,
+			);
+			name = Input;
+			path = Input;
+			sourceTree = "<group>";
+		};
+		529F66601BE1F2E840C1F450 /* Rendering */ = {
+			isa = PBXGroup;
+			children = (
+				174BD1966D1F595FE425627E /* depth.c */,
+				46B8E758E6D695722B58A502 /* depth.sh */,
+				460C5AC3FEF19715D5B7111C /* present.m */,
+				CAC150DC1F2708BC85DAA0D8 /* present.sh */,
+				B100A75DA284514100ABFD49 /* terrain.m */,
+				A394EB3F341BE6A2852B3DBF /* terrain.sh */,
+				8C1C80AA64F6CCF0D6A4804C /* timeline.m */,
+				C8E296699FAB57AC51C48264 /* timeline.sh */,
+			);
+			name = Rendering;
+			path = Rendering;
+			sourceTree = "<group>";
+		};
+		5A05E8E69655A44ABD03A64A /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				361511DDD17FF41FE7AF2CAB /* Input */,
+				05A6B7165F91081D140B3850 /* Java */,
+				529F66601BE1F2E840C1F450 /* Rendering */,
+				E3135BC86E9FDE087D52D1EA /* Runtime */,
+				3F3B84A88212B215A8E7D793 /* release_test.rb */,
+				C6FCF8E7B3749CCF718740A0 /* startup.py */,
+			);
+			name = Tests;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		61C5689E813B6939FC5F76CC /* Performance */ = {
+			isa = PBXGroup;
+			children = (
+				7552327CCDD34828440B6633 /* Blocks */,
+				BCE5CFC26E5ABFA9B386165F /* Input */,
+				AE3BAFF3A5FA0C26FDFB3EB1 /* Models */,
+				D1365DE53EE71D398C2A9FE7 /* Network */,
+				356780050FEE2667C9B1CD20 /* Recipes */,
+				E68D709CF41C1F10D21FE59C /* Rendering */,
+				9EDB3863BF03F31ECAE5E483 /* Resources */,
+				95E6676B372D6E459500E687 /* Startup */,
+			);
+			name = Performance;
+			path = Performance;
+			sourceTree = "<group>";
+		};
+		66097A1BC01C6F1B1366D2DE /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				9F61DE7E03EFBAFFDB3089BE /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		6EF6AA64A527647F07B566E1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B5FF559C9E336A17E32D8AFF /* Brand.xcassets */,
+				C8DCF1D0A458CBCEFAC591CA /* Info.plist */,
+				52956DC29BCB25D7B6B41D62 /* log4j2-client.xml */,
+				3D7A882410F597FE2F059A5B /* mods.sha256 */,
+				D09139F3E7504ED55ABF6B01 /* voicechat-client.properties */,
+				D3B052208D5C00AFB68B15D9 /* Assets.xcassets */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		7552327CCDD34828440B6633 /* Blocks */ = {
+			isa = PBXGroup;
+			children = (
+				91642930124F9102F7BACE63 /* BaseLeafShapeMixin.java */,
+				A6B65708642EDA87E618D4F6 /* BlockCacheMixin.java */,
+				7E9D4D57F422C80DEA5248D8 /* BlockRebuildMixin.java */,
+				3FC940BDBB37477EB8ACC7C0 /* FullBlockMixin.java */,
+				6E84D5872F905E7322F2E9CF /* LeafCache.java */,
+				C1FDE03F4F5785F6A62DB116 /* LeafGeometry.java */,
+				3967B0D96B73481C59200827 /* LeafShapeMixin.java */,
+				629B1A02A9D2CB8A3622C8C7 /* NeighbourTable.java */,
+				683EAB321EFF0BE8DDDF6294 /* ShapeGrid.java */,
+				07F248F039AA5BFFB42B6735 /* ShapeSupport.java */,
+				97AB10531C2BC99847849C7A /* ShapeSupportMixin.java */,
+				59A23D78F0BCC75636003820 /* StateDefinitionMixin.java */,
+				5EDB8E89041408FEB482A601 /* StateLinks.java */,
+				41B857E29C7274766E4C86C5 /* WallShapesMixin.java */,
+			);
+			name = Blocks;
+			path = Blocks;
+			sourceTree = "<group>";
+		};
+		755675C78C86E31E2DB76DF3 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				963F07623CFB7874F303B67B /* LoginView.h */,
+				8CCCC1B4A40CA74F029A4CCF /* LoginView.swift */,
+				D8D042173CF18388E5FA054B /* MinecraftAccount.swift */,
+			);
+			name = Account;
+			path = Account;
+			sourceTree = "<group>";
+		};
+		834D646F8F00499455B5C3BF /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A02B5B531D838321F21D6329 /* GameScene.m */,
+				7875808A57B7BB3905B0EEB0 /* LaunchProgress.h */,
+				7DA0D5AD513904CD35CC02C6 /* LaunchProgress.m */,
+				AEA4FB72D56487D9E03B1C4C /* main.m */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		95E6676B372D6E459500E687 /* Startup */ = {
+			isa = PBXGroup;
+			children = (
+				F5F2A28F5CAAD6C7B871ED69 /* BootstrapMixin.java */,
+			);
+			name = Startup;
+			path = Startup;
+			sourceTree = "<group>";
+		};
+		9EDB3863BF03F31ECAE5E483 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				9FC4D7775A7027D1ED7DF33D /* META-INF */,
+				4DD08939E525B77A64414050 /* homelabclientperf.mixins.json */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9F61DE7E03EFBAFFDB3089BE /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				4C40B6AF8B34F2718F75FAB7 /* Foundation.framework */,
+				5B876355EC14D330DEBDA6E7 /* GameController.framework */,
+				A6B537663DC9470BF17B7E0F /* QuartzCore.framework */,
+				E9663D6A8473786C813F8F9A /* UIKit.framework */,
+				FD0205E523D0BE56B14F1D27 /* AuthenticationServices.framework */,
+				7E4B57AA380AFB48E8F452F4 /* Security.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		9FC4D7775A7027D1ED7DF33D /* META-INF */ = {
+			isa = PBXGroup;
+			children = (
+				7BDE0E06ED4032083DA0BBAD /* neoforge.mods.toml */,
+			);
+			name = "META-INF";
+			path = "META-INF";
+			sourceTree = "<group>";
+		};
+		AE3BAFF3A5FA0C26FDFB3EB1 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				2C5973F25603C90901661A56 /* BlockModelAccess.java */,
+				B87C52945DAEAEBEDC9CE31A /* BlockModelBatch.java */,
+				05C82F1C639597D58B70713D /* BlockModelMixin.java */,
+				D175CE038555935FF2463058 /* BlockStateModelsMixin.java */,
+				746E368CEF6F97AF8044072E /* ModelBakeryMixin.java */,
+				362137604277B37D3EBA5E49 /* ModelDispatchMixin.java */,
+				563B72BCB0105815CDB7F2A1 /* MultipartSelectors.java */,
+				D987BA899A55D6AB96191CEB /* QuadCache.java */,
+				B705CD446EBFF6A3CA245208 /* SelectorMixin.java */,
+				5A137AA69B7758D2C4C29261 /* StateLocation.java */,
+				37E990CF04C83E87F68441CF /* StateLocationMixin.java */,
+			);
+			name = Models;
+			path = Models;
+			sourceTree = "<group>";
+		};
+		BCE5CFC26E5ABFA9B386165F /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				47F3DBE4AE44275B2459992A /* AddressInputMixin.java */,
+				18F299EBE379DA99ACDFC6C6 /* ChatInputMixin.java */,
+				43CDAAB16C02AF5A0B271EFA /* EditInputMixin.java */,
+				348C7C942BC848A4B0622056 /* ScreenInput.java */,
+			);
+			name = Input;
+			path = Input;
+			sourceTree = "<group>";
+		};
+		CA78EDE24B34921F27F00ACB = {
+			isa = PBXGroup;
+			children = (
+				02BE6B0EB747A56C1C37A933 /* Products */,
+				66097A1BC01C6F1B1366D2DE /* Frameworks */,
+				0A5A555FBBE7E86393332F87 /* HomelabMinecraftClient */,
+			);
+			sourceTree = "<group>";
+		};
+		D1365DE53EE71D398C2A9FE7 /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				5D0590AC00F17E736B9206A2 /* ConnectMixin.java */,
+				99D0DD615D72691B3AA3927E /* RetryMixin.java */,
+				971BEF82598D1CF6F8132240 /* ServerCheckMixin.java */,
+				95AE5231D6DD37458BB037FE /* ServerChecks.java */,
+				560A6F63003F891B4287E6DC /* ServerRetry.java */,
+			);
+			name = Network;
+			path = Network;
+			sourceTree = "<group>";
+		};
+		DE05519EDB303FFC2D068BB3 /* Java */ = {
+			isa = PBXGroup;
+			children = (
+				E2F3320877160CE703D27831 /* Bridge */,
+				61C5689E813B6939FC5F76CC /* Performance */,
+			);
+			name = Java;
+			path = Java;
+			sourceTree = "<group>";
+		};
+		E28CCB2AE40F5875C6AC0BFC /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				755675C78C86E31E2DB76DF3 /* Account */,
+				834D646F8F00499455B5C3BF /* App */,
+				0CA31AABFF1A077199A8AAEE /* Input */,
+				30E0EA6FF28802A757EE3B12 /* Rendering */,
+				E41F6A6696E34A53D70DC104 /* Runtime */,
+			);
+			name = Sources;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		E2F3320877160CE703D27831 /* Bridge */ = {
+			isa = PBXGroup;
+			children = (
+				3370B037373D9C797F824C00 /* BiomeCorner.java */,
+				E2AC8AEBAF9970DA07C20258 /* IngredientSearch.java */,
+				E0DB08A0981AA2BC2F286A05 /* KeyboardPrompt.java */,
+				F622DECB7F9E22D6ABA55338 /* MetalFrame.java */,
+				DB82AD13E5A2D5D3745B1E33 /* QuadLookup.java */,
+				E4A712463AE7A5EA8354D04E /* VoiceCheck.java */,
+				E721FA4576C590E16C68B04B /* VoiceLoader.java */,
+			);
+			name = Bridge;
+			path = Bridge;
+			sourceTree = "<group>";
+		};
+		E3135BC86E9FDE087D52D1EA /* Runtime */ = {
+			isa = PBXGroup;
+			children = (
+				92514C82FBC666C416586F2A /* Launcher.m */,
+				3B249E48775D3950206B31D5 /* Runtime.m */,
+				251C42619BCA7AA59AA1B694 /* RuntimeCheck.java */,
+				2A4A659684F96EAC8A7787CD /* FrameworkCheck.java */,
+				6ED5C3A26A5D3FC773EF3FAE /* frameworks.sh */,
+			);
+			name = Runtime;
+			path = Runtime;
+			sourceTree = "<group>";
+		};
+		E41F6A6696E34A53D70DC104 /* Runtime */ = {
+			isa = PBXGroup;
+			children = (
+				AA7D95B57CEA0C751024A546 /* BiomeCorner.h */,
+				C6BDA26BC4B79D930BB7FF0F /* IngredientSearch.h */,
+				83A3ADE08751C4063BB61C2B /* JavaRuntime.c */,
+				E0540C187F25F3C8CD3233D9 /* JavaRuntime.h */,
+				F3B418D92DD5D4138C3EB2E6 /* QuadLookup.h */,
+			);
+			name = Runtime;
+			path = Runtime;
+			sourceTree = "<group>";
+		};
+		E68D709CF41C1F10D21FE59C /* Rendering */ = {
+			isa = PBXGroup;
+			children = (
+				ADEC3D734BE0BE7BD58F73B4 /* AmbientAnimationMixin.java */,
+				910D0F70ECFBB39ECCA74522 /* BiomeMixin.java */,
+				58613E0BAF66902AC42266B1 /* ClientLevelMixin.java */,
+				1DF2E6873D709CBA1EDF2B56 /* ColorSample.java */,
+				A84E7EB67DAC72BE55E70610 /* FogRendererMixin.java */,
+				9AEE99D1392A4D84C2511985 /* HotbarMixin.java */,
+				1D9D0A12892411A9448B69C3 /* HudBatch.java */,
+				029B872F82BCEF8D46B9DFFE /* HudMixin.java */,
+				8D1FAC3F92408D8C6B8FEDC6 /* HudSpritesMixin.java */,
+				1B4059FA5E28DEA0224E4212 /* MetalOutput.java */,
+				AB40C2CF59102178738D19AB /* MetalOutputMixin.java */,
+				B1C4CE083BFCD33C5F861BA7 /* MetalTargetMixin.java */,
+				4DBF8C8542B80BCABFB49190 /* PrecipitationMixin.java */,
+				F96CB530449DE18BEB90E73C /* ShaderSamplersMixin.java */,
+				A711582C7C193DD2D7DE5586 /* TerrainAtlasMixin.java */,
+				FD05C488EFAFD4E960E0DFA5 /* TerrainBufferMixin.java */,
+				49A1380DBB826EFB6679F936 /* TerrainLightMixin.java */,
+				5A1318AAD47AAC6ED355E0BF /* TerrainMixin.java */,
+				04E9A884525D6D2E91468403 /* WeatherNoise.java */,
+			);
+			name = Rendering;
+			path = Rendering;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		FAC15C8E1A4A24D12FEA2830 /* HomelabMinecraftClient */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1929DE690FE4327FA897254A /* Build configuration list for PBXNativeTarget "HomelabMinecraftClient" */;
+			buildPhases = (
+				2D9B12E4B34A580A8274EC88 /* Prepare Minecraft runtime */,
+				F486BE74AADC8D8EF874A054 /* Sources */,
+				59CE1C34379AB068068CD554 /* Frameworks */,
+				074DFEE4EAAFD50E55E59657 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HomelabMinecraftClient;
+			productName = HomelabMinecraftClient;
+			productReference = 106672D41C85400D8DF43342 /* HomelabMinecraftClient.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8EA3D9C33C8B78642019D62C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 30FA7A29A78561A0F274F89D /* Build configuration list for PBXProject "HomelabMinecraftClient" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = CA78EDE24B34921F27F00ACB;
+			productRefGroup = 02BE6B0EB747A56C1C37A933 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FAC15C8E1A4A24D12FEA2830 /* HomelabMinecraftClient */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		074DFEE4EAAFD50E55E59657 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				25783BC7FC0CB18649A0AD68 /* Assets.xcassets in Resources */,
+				8A7E64714A87F5E1891ACBB0 /* Brand.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		2D9B12E4B34A580A8274EC88 /* Prepare Minecraft runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Prepare Minecraft runtime";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libMinecraftVM.a",
+				"$(DERIVED_FILE_DIR)/libffi.a",
+				"$(DERIVED_FILE_DIR)/jni.h",
+				"$(DERIVED_FILE_DIR)/jni_md.h",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /bin/bash \"$SRCROOT/HomelabMinecraftClient/Scripts/stage-runtime.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F486BE74AADC8D8EF874A054 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				685D752340FC232E20F97E5D /* LoginView.swift in Sources */,
+				A785C5AF020188C1CB1F07A1 /* MinecraftAccount.swift in Sources */,
+				847CC26DD1CDA1EEE207EB2D /* GameScene.m in Sources */,
+				ADEE83DB763CDCFDFFBF02E1 /* LaunchProgress.m in Sources */,
+				610EAFBC2D4079B81D003A22 /* main.m in Sources */,
+				C7CBE7BC0E1A4DB3F3F80854 /* Controls.m in Sources */,
+				0D79314B40613A7D621237B8 /* KeyboardPrompt.m in Sources */,
+				04DF5203BAF8299935F7BDAC /* Touch.m in Sources */,
+				94F68165C389D4C723790391 /* GameViewController.m in Sources */,
+				AA78B9AB2232197BA462AEA9 /* MetalView.m in Sources */,
+				751BC31307C10D18CC84CB7C /* JavaRuntime.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		63EA464A8C581E20BFD7D5D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		9483657C4E0C426873B750CD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Light";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = NO;
+				DEVELOPMENT_TEAM = 97YACL9S6W;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				HOMELAB_METAL_TERRAIN = 1;
+				INFOPLIST_FILE = HomelabMinecraftClient/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				"IPHONEOS_DEPLOYMENT_TARGET[sdk=iphonesimulator*]" = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-force_load",
+					"$(DERIVED_FILE_DIR)/libMinecraftVM.a",
+					"$(DERIVED_FILE_DIR)/libffi.a",
+					"-lz",
+					"-lc++",
+					"-Wl,-export_dynamic",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -enable-bare-slash-regex -parse-as-library";
+				PRODUCT_BUNDLE_IDENTIFIER = com.nowcent.homelab.minecraftclient;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRIP_STYLE = "non-global";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		BDA74C346994E35A93191FE2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Light";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = NO;
+				DEVELOPMENT_TEAM = 97YACL9S6W;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				HOMELAB_METAL_TERRAIN = 1;
+				INFOPLIST_FILE = HomelabMinecraftClient/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				"IPHONEOS_DEPLOYMENT_TARGET[sdk=iphonesimulator*]" = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-force_load",
+					"$(DERIVED_FILE_DIR)/libMinecraftVM.a",
+					"$(DERIVED_FILE_DIR)/libffi.a",
+					"-lz",
+					"-lc++",
+					"-Wl,-export_dynamic",
+				);
+				OTHER_SWIFT_FLAGS = "$(inherited) -enable-bare-slash-regex -parse-as-library";
+				PRODUCT_BUNDLE_IDENTIFIER = com.nowcent.homelab.minecraftclient;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRIP_STYLE = "non-global";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D1106B65BC4BAEEE9441B49C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1929DE690FE4327FA897254A /* Build configuration list for PBXNativeTarget "HomelabMinecraftClient" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9483657C4E0C426873B750CD /* Release */,
+				BDA74C346994E35A93191FE2 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		30FA7A29A78561A0F274F89D /* Build configuration list for PBXProject "HomelabMinecraftClient" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D1106B65BC4BAEEE9441B49C /* Debug */,
+				63EA464A8C581E20BFD7D5D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8EA3D9C33C8B78642019D62C /* Project object */;
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>NSLocalNetworkUsageDescription</key><string>连接你指定的局域网 Minecraft 服务器。</string>
+<!-- Standard encryption in the bundled Java client. Reassess before French App Store distribution. -->
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+<key>CFBundleURLTypes</key><array><dict>
+<key>CFBundleURLSchemes</key><array><string>ms-xal-00000000402b5328</string></array>
+</dict></array>
+<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+<key>LSSupportsGameMode</key><true/>
+<key>GCSupportsGameMode</key><true/>
+<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UISceneConfigurations</key><dict>
+<key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneDelegateClassName</key><string>Scene</string>
+</dict></array></dict></dict>
+<key>UISupportedInterfaceOrientations</key><array>
+<string>UIInterfaceOrientationLandscapeRight</string>
+<string>UIInterfaceOrientationLandscapeLeft</string></array>
+<key>UIApplicationSupportsIndirectInputEvents</key><true/>
+<key>UILaunchScreen</key><dict/>
+<key>CFBundleDisplayName</key><string>Homelab Minecraft</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+</dict></plist>

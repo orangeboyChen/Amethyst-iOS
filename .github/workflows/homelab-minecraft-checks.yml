@@ -1,0 +1,37 @@
+name: Homelab Minecraft checks
+on:
+  push:
+    branches: [main, 'poc/**']
+    paths: ['HomelabMinecraftClient.xcodeproj/**', 'HomelabMinecraftClient/**', 'Natives/**', '.github/workflows/homelab-minecraft*.yml']
+  pull_request:
+    paths: ['HomelabMinecraftClient.xcodeproj/**', 'HomelabMinecraftClient/**', 'Natives/**', '.github/workflows/homelab-minecraft*.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository == 'orangeboyChen/Amethyst-iOS'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Fastlane inputs and launch scripts
+        working-directory: HomelabMinecraftClient
+        run: |
+          xcodebuild -list -project ../HomelabMinecraftClient.xcodeproj
+          plutil -lint Resources/Info.plist
+          ruby -c fastlane/Fastfile
+          ruby Tests/release_test.rb
+          for f in Scripts/*.sh Tests/*/*.sh; do bash -n "$f"; done
+          python3 -m compileall -q Scripts Tests
+      - name: Exercise touch input and GLFW grab transitions
+        working-directory: HomelabMinecraftClient
+        run: |
+          sim=$(xcrun simctl create HomelabInputTests com.apple.CoreSimulator.SimDeviceType.iPhone-16)
+          trap 'xcrun simctl delete "$sim"' EXIT
+          xcrun simctl bootstatus "$sim" -b
+          bash Tests/Input/grab.sh "$sim"
