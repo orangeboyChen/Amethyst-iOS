@@ -41,7 +41,7 @@ From this directory:
 bash Scripts/build-iphone.sh /path/to/Payload/AngelAuraAmethyst.app
 ```
 
-The output is build/HomelabMinecraftClient-iphoneos.ipa, an arm64 archive with an ad hoc signature. Use a compatible development profile to sign the executable and embedded libraries before installation. The tested nightly includes ANGLE targeting iOS 26.5. The JVM currently uses interpreter mode and a 2 GiB heap ceiling. Simulator success does not verify iOS memory limits, executable memory availability, native library loading or physical device gameplay.
+The output is build/HomelabMinecraftClient-iphoneos.ipa, an arm64 archive with an ad hoc signature. Use a compatible development profile to sign the executable and embedded libraries before installation. The deployment target is iOS 18.0 on iPhone. The simulator keeps its iOS 18.2 target to match the prebuilt simulator Zero VM. Device builds use the arm64 TinyFD library in `Natives/resources/Frameworks` because the nightly copy requires iOS 26.5. The IPA check verifies the app and framework metadata and each arm64 binary against the deployment target. The JVM currently uses interpreter mode and a 2 GiB heap ceiling. Simulator success does not verify iOS memory limits, executable memory availability, native library loading or physical device gameplay.
 
 ## Minecraft sign-in
 

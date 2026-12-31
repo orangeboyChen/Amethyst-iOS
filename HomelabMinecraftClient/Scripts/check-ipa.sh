@@ -16,6 +16,14 @@ python3 - "$app" <<'PY'
 import json, pathlib, plistlib, subprocess, sys, zipfile
 app = pathlib.Path(sys.argv[1])
 info = plistlib.loads((app / 'Info.plist').read_bytes())
+
+def os_version(value):
+    parts = tuple(map(int, value.split(".")))
+    return parts + (0,) * (3 - len(parts))
+
+minimum = os_version(info["MinimumOSVersion"])
+if minimum != (18, 0, 0):
+    raise ValueError(f"Expected iOS 18.0, found {info['MinimumOSVersion']}")
 if info.get("LSApplicationCategoryType") != "public.app-category.games" or any(
         info.get(key) is not True for key in ("LSSupportsGameMode", "GCSupportsGameMode")):
     raise ValueError("Missing Game Mode declarations")
@@ -49,6 +57,8 @@ for name in ("liblwjgl", "liblwjgl_opengl", "liblwjgl_stb", "liblwjgl_tinyfd",
         raise ValueError(f"Invalid install name: {name}")
 for framework in frameworks.glob("*.framework"):
     info = plistlib.loads((framework / "Info.plist").read_bytes())
+    if os_version(info["MinimumOSVersion"]) > minimum:
+        raise ValueError(f"{framework.name} requires iOS {info['MinimumOSVersion']}")
     if not info.get("CFBundleShortVersionString") or not info.get("CFBundleVersion"):
         raise ValueError(f"Missing framework version: {framework.name}")
     if info.get("CFBundleExecutable") != framework.stem or not (framework / framework.stem).is_file():
@@ -111,6 +121,10 @@ for path in app.rglob("*"):
     device = platforms == ["IOS"] if platforms else ["cmd", "LC_VERSION_MIN_IPHONEOS"] in fields
     if not device:
         raise ValueError(f"Expected iPhoneOS binary: {path.name}")
+    key = "minos" if platforms else "version"
+    target = next(f[1] for f in fields if len(f) == 2 and f[0] == key)
+    if os_version(target) > minimum or (path.parent == app and os_version(target) != minimum):
+        raise ValueError(f"{path.name} targets iOS {target}, expected compatibility with iOS 18.0")
     commands = subprocess.check_output(["otool", "-l", path], text=True)
     if "cmd LC_ENCRYPTION_INFO_64" not in commands:
         raise ValueError(f"Rebuild with the Apple device linker: {path.name}")

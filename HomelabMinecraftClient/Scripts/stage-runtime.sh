@@ -68,7 +68,13 @@ done
 for name in liblwjgl liblwjgl_{nanovg,opengl,stb,tinyfd,vma} libopenal; do
     framework="$out/Frameworks/$name.framework"
     mkdir -p "$framework"
-    cp "$base/Frameworks/$name.dylib" "$framework/$name"
+    library="$base/Frameworks/$name.dylib"
+    # The nightly's device TinyFD requires iOS 26.5. The checkout includes
+    # an arm64 iOS 14 build with the same JNI entry points.
+    if [[ $sdk == iphoneos && $name == liblwjgl_tinyfd ]]; then
+        library="../Natives/resources/Frameworks/liblwjgl_tinyfd.dylib"
+    fi
+    cp "$library" "$framework/$name"
     xcrun install_name_tool -id "@rpath/$name.framework/$name" "$framework/$name"
 done
 # clang runs dsymutil automatically for single-step compile/link commands.
